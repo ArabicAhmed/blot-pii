@@ -106,12 +106,18 @@ class BlotPIIConfig(PretrainedConfig):
         # Label taxonomies
         entity_types: Optional[List[str]] = None,
         broad_entity_types: Optional[List[str]] = None,
+        default_policy: str = "strict_private",
         **kwargs,
     ) -> None:
+        if default_policy not in ("strict_private", "broad_gdpr"):
+            raise ValueError(
+                f"default_policy must be 'strict_private' or 'broad_gdpr', got {default_policy!r}"
+            )
         self.entity_types = list(entity_types) if entity_types is not None else list(STRICT_ENTITY_TYPES)
         self.broad_entity_types = (
             list(broad_entity_types) if broad_entity_types is not None else list(BROAD_ENTITY_TYPES)
         )
+        self.default_policy = str(default_policy)
 
         default_id2label, default_label2id = build_bioes_label_maps(self.entity_types)
         raw_id2label = kwargs.pop("id2label", None)

@@ -86,7 +86,7 @@ On public-entity text (`"Barack Obama met with executives from Google in Paris o
 
 ### Transformers `pipeline` API
 
-> **Note:** Stock `TokenClassificationPipeline` uses independent token argmax rather than BIOES CRF decoding. Use `model.predict()` above for exact span boundaries and calibrated scores.
+> **Note:** With `trust_remote_code=True`, `pipeline("token-classification")` uses Blot-PII's BIOES CRF decoder and character-level boundary trimming automatically. Pass `policy="broad_gdpr"` to include broad entity types.
 
 ```python
 from transformers import pipeline
@@ -97,7 +97,13 @@ classifier = pipeline(
     trust_remote_code=True,
     aggregation_strategy="simple",
 )
-classifier("Patient Sarah Jenkins can be reached at s.jenkins@gmail.com.")
+classifier("Patient Sarah Jenkins can be reached at s.jenkins@gmail.com regarding Acme Corp.")
+
+# Switch to broad GDPR policy at runtime
+classifier(
+    "Patient Sarah Jenkins can be reached at s.jenkins@gmail.com regarding Acme Corp.",
+    policy="broad_gdpr",
+)
 ```
 
 ### Command-Line Interface & Local Package
@@ -263,29 +269,27 @@ When using `policy="broad_gdpr"`, `broad_operating_point` accepts `broad_default
 
 ## Benchmarks
 
-All results below use pure neural inference (no external regex or heuristic post-filters) with default unthresholded decoding. Because PII benchmarks define scope differently, Blot-PII is evaluated with the policy matching each benchmark's annotation schema: **`broad_gdpr`** on PIIMB and ScienceSoft PIIBench (which annotate organizations, locations, and public entities as PII), and **`strict_private`** on the remaining benchmarks (which evaluate private personal identifiers only). Reference scores for other open-weight models are shown for context; bold highlights the top score in each row.
+All scores below use default unthresholded decoding with no regex rules or checksum post-filters. Because PII benchmarks define scope differently, both Blot-PII policies—**`strict_private`** (8 classes) and **`broad_gdpr`** (14 classes)—are reported side by side from the same checkpoint. Reference scores for other open-weight PII models are shown for context; bold highlights the top score in each row.
 
 ![Blot-PII Benchmark Comparison](assets/benchmarks.png)
 
-| Benchmark | Metric | **Blot-PII** | OpenAI Privacy Filter | Perplexity PII-Tracer | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **PIIMB** *(Broad)* | Avg F2 ↑ | **84.2%** | 66.2% | – | 83.6% | 80.0% | 79.9% |
-| **PII-Zero** *(Strict)* | False-Alarm Rate ↓ | **45.0%** | 77.6% | 92.0% | 98.1% | 94.2% | 96.1% |
-| **ScienceSoft PIIBench** *(Broad)* | Avg F1 ↑ | **86.7%** | 51.8% | – | 66.0% | – | 75.3% |
-| **RedactionBench** *(Strict)* | R-Score ↑ | **61.0%** | 53.3% | 60.1% | 38.1% | 44.5% | 33.9% |
-| **SPY** *(Strict)* | Exact Span F1 ↑ | **63.8%** | 38.0% | – | – | 47.7% | 40.0% |
-| **PIIBench-ZH** *(Strict)* | Exact Span F1 ↑ | **94.5%** | 56.2% | – | – | 46.1% | 18.6% |
-| **ai4privacy-300k** *(Strict)* | Token F1 ↑ | 90.2% | **96.0%** | – | – | – | – |
-| **CredData** *(Strict)* | Span F1 ↑ | 38.3% | **52.9%** | – | – | – | – |
+| Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | Perplexity PII-Tracer | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | – | 83.6% | 80.0% | 79.9% |
+| **PII-Zero** | False-Alarm Rate ↓ | **45.0%** | 84.2% | 77.6% | 92.0% | 98.1% | 94.2% | 96.1% |
+| **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | – | 68.9% | – | 75.3% |
+| **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 60.1% | 38.1% | 44.5% | 33.9% |
+| **ai4privacy-300k** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
+| **CredData** | Span F1 ↑ | 38.3% | – | **52.9%** | – | – | – | – |
 
-*OpenMed scores report `v2` on PIIMB and PII-Zero, and `Large` on ScienceSoft PIIBench and RedactionBench.*
+*OpenMed reports `v2` on PIIMB and PII-Zero, `Small` on ScienceSoft PIIBench, and `Large` on RedactionBench. ScienceSoft PIIBench shows raw all-class scores (OpenAI Privacy Filter evaluated locally on the same harness; restricting predictions to PIIBench's 5 target classes yields 86.7% for Blot-PII Broad and 77.7% for ScienceSoft's 5-class encoder). RedactionBench compares dedicated open-weight PII models (multi-step frontier LLM agents reach up to 83.2%).*
 
 ### Evaluation Notes
 
-- **Why two policies appear in the table:** In production, you choose one policy per pipeline based on your compliance definition. PIIMB and ScienceSoft PIIBench annotate broad entity types (organizations, locations, and public figures), so `broad_gdpr` matches their ground-truth schema (84.2% and 86.7%; evaluating `strict_private` there yields 68.9% and 49.8% because it intentionally leaves public entities untagged). Conversely, PII-Zero evaluates false alarms on public entities, so `strict_private` matches that task (45.0% default, 33.0% in `high_precision`, or 29.3% at a 0.5 confidence threshold; `broad_gdpr` scores 84.2% because it tags public figures by design).
-- **Operating points:** Switching `broad_gdpr` to `broad_high_recall` reaches 85.3% Avg F2 on PIIMB; switching `strict_private` to `high_precision` reduces PII-Zero false alarms to 33.0% (29.3% at a 0.5 confidence threshold).
-- **Known trade-offs:** Recall is lower on unprefixed codebase secrets (CredData 38.3% span F1) and raw terminal logs or code segments in RedactionBench, where dedicated secret scanners or larger general-purpose LLMs are better suited. On zero-shot `ai4privacy-300k`, Blot-PII scores 90.2% token F1 (81.7% span F1).
-- **Data hygiene:** PII-Zero, RedactionBench, SPY, PIIBench-ZH, `ai4privacy-300k`, and CredData are out-of-distribution (no training splits from those benchmark families). PIIMB and ScienceSoft PIIBench include subsets from dataset families with separate training splits; all evaluation documents were audited for zero exact or near-duplicate overlap with training data.
+- **Choosing a policy:** In production, each pipeline runs one policy. `strict_private` targets personal identifiers and secrets while preserving public context (`PII-Zero`, `RedactionBench`). `broad_gdpr` adds organizations, locations, job titles, and public figures for broader anonymization schemas (`PIIMB`, `ScienceSoft PIIBench`).
+- **Operating points:** Switching `broad_gdpr` to `broad_high_recall` reaches 85.3% Avg F2 on PIIMB; switching `strict_private` to `high_precision` lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 confidence threshold).
+- **Known trade-offs:** Recall is lower on unprefixed codebase secrets (CredData 38.3% span F1) and raw terminal logs or code segments in RedactionBench, where dedicated secret scanners or general-purpose LLMs are better suited. On zero-shot `ai4privacy-300k`, Blot-PII scores 90.2% token F1 (81.7% span F1).
+- **Data hygiene:** `RedactionBench`, `ai4privacy-300k`, `CredData`, `PII-Scope`, `SPY`, `PIIBench-ZH`, and `Kaggle Educational PII` are out-of-distribution. `PIIMB` and `ScienceSoft PIIBench` include subsets from dataset families with separate training splits (Blot-PII Broad averages 73.3% raw / 82.7% 5-class on PIIBench's 3 out-of-distribution NER subsets, and 92.2%–92.4% F2 on PIIMB's zero-shot `ai4privacy` tasks). Training also includes independently generated synthetic public-entity decoys and API traces. All evaluation sets were audited for zero exact or document-level near-duplicate overlap with training data.
 
 <details>
 <summary>Additional benchmarks</summary>
@@ -293,6 +297,8 @@ All results below use pure neural inference (no external regex or heuristic post
 | Benchmark | Metric | Blot-PII | Notes |
 |---|---|---:|---|
 | **PII-Scope** *(8,030 docs)* | Strict Span F1 ↑ | 85.5% | Same-harness reference: OpenAI Privacy Filter 74.6% |
+| **PIIBench-ZH** *(8,000 ZH docs)* | Exact Span F1 ↑ | 94.5% | Strict policy (99.3% Char F1; 4 Chinese ID types grouped as `account_number`) |
+| **SPY** *(8,688 legal & medical docs)* | Exact Span F1 ↑ | 55.3% | Strict 7-class (63.8% when merging `NAME` and `USERNAME`; Faker `seed=42`) |
 | **Kaggle Educational PII** *(6,807 essays)* | Token F5 ↑ | 88.8% | Zero-shot (67.3% F1); fine-tuned Kaggle DeBERTa ensembles reach ~95–97% F5 |
 | **PII-TRACE** *(500 EN conversations)* | Char F1 ↑ | 89.8% | Public HF subset; not directly comparable to Perplexity's private multilingual test split |
 | **Nemotron-PII Test** *(5,000 docs)* | Strict Span F1 ↑ | 95.1% | Held-out in-domain test split |
@@ -322,13 +328,13 @@ At inference time, Blot-PII encodes the entire input in a single bidirectional p
 | Detail | Value |
 |---|---|
 | **Base model** | [`perplexity-ai/pplx-embed-v1-0.6b`](https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b) |
-| **Total training corpus** | 515,702 audited documents (~156M training tokens) |
+| **Total training corpus** | 515,702 audited documents (~156M+ training tokens) |
 | **Public open corpora** | 391,422 documents (17 permissive-license PII, clinical, legal, code, and NER datasets) |
 | **Programmatic synthetic & hard negatives** | 115,949 documents (public-entity decoys, obfuscated formats, API traces, URLs, long-context disambiguation) |
-| **Verified gold annotations** | 8,331 dual-policy and strict-PII documents |
-| **Training schedule** | 2-stage full fine-tune in BF16: 4,096-token context (3,000 steps) → 16,384-token context (1,200 steps), EMA weights, held-out Viterbi & Platt calibration |
+| **Verified gold annotations** | 8,331 dual-policy and strict-PII documents (web prose, Enron emails, Wikipedia hard negatives, dialogues, and prompt-injection text) |
+| **Training schedule** | 3-stage BF16 full fine-tune: 4,096-token context (3,000 steps) → 16,384-token context (2,400 steps) → 16,384-token polish (1,200 steps), EMA weights, 5-fold out-of-fold Viterbi & Platt calibration |
 | **Hardware** | 1× NVIDIA H100 80GB |
-| **Leakage audit** | Verified 0 exact or near-duplicate overlap against all held-out and public evaluation sets |
+| **Leakage audit** | Verified 0 exact or document-level near-duplicate overlap against all held-out and public evaluation sets |
 
 ### Training Data Sources
 

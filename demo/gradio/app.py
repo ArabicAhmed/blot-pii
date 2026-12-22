@@ -722,20 +722,18 @@ CUSTOM_CSS = """
 """
 
 BENCHMARK_MD = """
-### Benchmarks *(Pure neural inference · Default thresholds)*
+### Benchmarks *(Default thresholds · No regex or checksum filters)*
 
-| Benchmark | Metric | **Blot-PII** | OpenAI Privacy Filter | Perplexity PII-Tracer | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **PIIMB** *(Broad)* | Avg F2 ↑ | **84.2%** | 66.2% | – | 83.6% | 80.0% | 79.9% |
-| **PII-Zero** *(Strict)* | False-Alarm Rate ↓ | **45.0%** | 77.6% | 92.0% | 98.1% | 94.2% | 96.1% |
-| **ScienceSoft PIIBench** *(Broad)* | Avg F1 ↑ | **86.7%** | 51.8% | – | 66.0% | – | 75.3% |
-| **RedactionBench** *(Strict)* | R-Score ↑ | **61.0%** | 53.3% | 60.1% | 38.1% | 44.5% | 33.9% |
-| **SPY** *(Strict)* | Exact Span F1 ↑ | **63.8%** | 38.0% | – | – | 47.7% | 40.0% |
-| **PIIBench-ZH** *(Strict)* | Exact Span F1 ↑ | **94.5%** | 56.2% | – | – | 46.1% | 18.6% |
-| **ai4privacy-300k** *(Strict)* | Token F1 ↑ | 90.2% | **96.0%** | – | – | – | – |
-| **CredData** *(Strict)* | Span F1 ↑ | 38.3% | **52.9%** | – | – | – | – |
+| Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | Perplexity PII-Tracer | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | – | 83.6% | 80.0% | 79.9% |
+| **PII-Zero** | False-Alarm Rate ↓ | **45.0%** | 84.2% | 77.6% | 92.0% | 98.1% | 94.2% | 96.1% |
+| **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | – | 68.9% | – | 75.3% |
+| **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 60.1% | 38.1% | 44.5% | 33.9% |
+| **ai4privacy-300k** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
+| **CredData** | Span F1 ↑ | 38.3% | – | **52.9%** | – | – | – | – |
 
-Bold marks the top score per row (lower is better on PII-Zero). Blot-PII uses its broad policy on PIIMB and ScienceSoft PIIBench because those benchmarks annotate organizations, locations, and public entities, and its strict policy on the remaining benchmarks.
+Bold marks the top open-weight PII model per row (lower is better on PII-Zero). Both Blot-PII columns run from the same checkpoint (`strict_private` vs. `broad_gdpr`); restricting ScienceSoft PIIBench to its 5 target classes yields 86.7% for Blot-PII Broad (ScienceSoft's 5-class encoder scores 77.7%), and `high_precision` lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 threshold).
 """
 
 CODE_MD = """
@@ -791,12 +789,10 @@ def build_ui() -> gr.Blocks:
                 running live right here on CPU via its <b>376.7 MiB Q4 ONNX</b> export.
               </p>
               <div>
-                <span class="stat-pill">★ #1 PIIMB (84.2% / 85.3% F2)</span>
-                <span class="stat-pill">★ #1 PII-Zero (29.3% FAR ↓)</span>
-                <span class="stat-pill">★ #1 ScienceSoft PIIBench (86.7%)</span>
-                <span class="stat-pill">★ #1 RedactionBench Specialized (61.0%)</span>
-                <span class="stat-pill">★ #1 SPY &amp; PIIBench-ZH</span>
-                <span class="stat-pill">Dual Policy: Strict 8-cls + Broad GDPR 14-cls</span>
+                <span class="stat-pill">11+ Languages</span>
+                <span class="stat-pill">32,768-Token Context</span>
+                <span class="stat-pill">Dual Policy: Strict (8 classes) + Broad GDPR (14 classes)</span>
+                <span class="stat-pill">376.7 MiB Q4 ONNX · Local CPU</span>
               </div>
             </div>
             """

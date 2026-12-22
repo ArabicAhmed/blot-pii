@@ -18,6 +18,7 @@ __all__ = [
     "STRICT_ENTITY_TYPES",
     "BlotPIIConfig",
     "BlotPIIForTokenClassification",
+    "BlotPIITokenClassificationPipeline",
     "BlotONNXPredictor",
     "build_bioes_label_maps",
     "evaluate_dataset",
@@ -32,4 +33,8 @@ def __getattr__(name: str):
         from .modeling_blot import BlotPIIForTokenClassification
 
         return BlotPIIForTokenClassification
+    if name == "BlotPIITokenClassificationPipeline":
+        from .modeling_blot import BlotPIITokenClassificationPipeline
+
+        return BlotPIITokenClassificationPipeline
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

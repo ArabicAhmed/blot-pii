@@ -7,6 +7,16 @@
     "AutoModel": "modeling_blot.BlotPIIForTokenClassification",
     "AutoModelForTokenClassification": "modeling_blot.BlotPIIForTokenClassification"
   },
+  "custom_pipelines": {
+    "token-classification": {
+      "impl": "modeling_blot.BlotPIITokenClassificationPipeline",
+      "pt": [
+        "AutoModelForTokenClassification"
+      ],
+      "tf": []
+    }
+  },
+  "default_policy": "strict_private",
   "model_type": "blot_pii",
   "dtype": "bfloat16",
   "torch_dtype": "bfloat16",

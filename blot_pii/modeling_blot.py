@@ -15,7 +15,7 @@ import os
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import torch
@@ -23,6 +23,11 @@ import torch.nn as nn
 import torch.nn.functional as F
 from transformers import PreTrainedModel, Qwen3Config, Qwen3Model
 from transformers.modeling_outputs import TokenClassifierOutput
+
+try:
+    from transformers.pipelines.base import Pipeline as _HFPipelineBase
+except Exception:  # pragma: no cover
+    _HFPipelineBase = object  # type: ignore[misc,assignment]
 
 from .configuration_blot import (
     BROAD_ENTITY_TYPES,
@@ -2471,3 +2476,171 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             cursor = e
         out_parts.append(text[cursor:])
         return {"text": "".join(out_parts), "spans": spans}
+
+
+class BlotPIITokenClassificationPipeline(_HFPipelineBase):
+    """Calibrated Hugging Face `token-classification` pipeline for Blot-PII.
+
+    Runs full BIOES CRF Viterbi decoding, neural character-boundary trimming, lossless NFC
+    offset remapping, and runtime `strict_private` / `broad_gdpr` policy selection so standard
+    `transformers.pipeline("token-classification", model=..., trust_remote_code=True)` calls
+    never split multi-token BIOES spans on `E-` / `S-` tags.
+    """
+
+    default_input_names = "sequences"
+    _load_processor = False
+    _load_image_processor = False
+    _load_feature_extractor = False
+    _load_tokenizer = True
+
+    def _sanitize_parameters(
+        self,
+        policy: Optional[str] = None,
+        operating_point: Optional[str] = None,
+        broad_operating_point: Optional[str] = None,
+        confidence_threshold: Optional[float] = None,
+        aggregation_strategy: Any = None,
+        ignore_labels: Optional[Sequence[str]] = None,
+        grouped_entities: Optional[bool] = None,
+        ignore_subwords: Optional[bool] = None,
+        stride: Optional[int] = None,
+        max_window_tokens: Optional[int] = None,
+        normalize_nfc: Optional[bool] = None,
+        **kwargs: Any,
+    ) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
+        del ignore_subwords, stride, kwargs
+        postprocess_params: Dict[str, Any] = {}
+        if policy is not None:
+            postprocess_params["policy"] = policy
+        if operating_point is not None:
+            postprocess_params["operating_point"] = operating_point
+        if broad_operating_point is not None:
+            postprocess_params["broad_operating_point"] = broad_operating_point
+        if confidence_threshold is not None:
+            postprocess_params["confidence_threshold"] = float(confidence_threshold)
+        if aggregation_strategy is not None:
+            postprocess_params["aggregation_strategy"] = aggregation_strategy
+        elif grouped_entities is False:
+            postprocess_params["aggregation_strategy"] = "none"
+        if ignore_labels is not None:
+            postprocess_params["ignore_labels"] = list(ignore_labels)
+        if max_window_tokens is not None:
+            postprocess_params["max_window_tokens"] = int(max_window_tokens)
+        if normalize_nfc is not None:
+            postprocess_params["normalize_nfc"] = bool(normalize_nfc)
+        return {}, {}, postprocess_params
+
+    @staticmethod
+    def _extract_text(item: Any) -> str:
+        if isinstance(item, str):
+            return item
+        if isinstance(item, dict) and "text" in item:
+            return str(item["text"])
+        return str(item)
+
+    @staticmethod
+    def _format_spans(spans: List[Dict[str, Any]], params: Dict[str, Any]) -> List[Dict[str, Any]]:
+        raw_ignore = params.get("ignore_labels")
+        ignore_set = set(raw_ignore) if raw_ignore is not None else {"O"}
+        agg = params.get("aggregation_strategy", "simple")
+        agg_name = str(getattr(agg, "value", getattr(agg, "name", agg if agg is not None else "simple"))).lower()
+        out: List[Dict[str, Any]] = []
+        for idx, sp in enumerate(spans):
+            lbl = str(sp["label"])
+            if lbl in ignore_set:
+                continue
+            if agg_name == "none":
+                out.append(
+                    {
+                        "entity": f"S-{lbl}",
+                        "score": float(sp["score"]),
+                        "index": idx,
+                        "word": str(sp["text"]),
+                        "start": int(sp["start"]),
+                        "end": int(sp["end"]),
+                    }
+                )
+            else:
+                out.append(
+                    {
+                        "entity_group": lbl,
+                        "score": float(sp["score"]),
+                        "word": str(sp["text"]),
+                        "start": int(sp["start"]),
+                        "end": int(sp["end"]),
+                    }
+                )
+        return out
+
+    def _predict_batch_texts(
+        self, batch_texts: List[str], params: Dict[str, Any]
+    ) -> List[List[Dict[str, Any]]]:
+        eff_policy = params.get("policy") or getattr(self.model.config, "default_policy", "strict_private")
+        raw_results = self.model.predict(
+            batch_texts,
+            self.tokenizer,
+            policy=eff_policy,
+            operating_point=params.get("operating_point"),
+            broad_operating_point=params.get("broad_operating_point"),
+            confidence_threshold=float(params.get("confidence_threshold") or 0.0),
+            max_window_tokens=int(params.get("max_window_tokens") or 16384),
+            normalize_nfc=bool(True if params.get("normalize_nfc") is None else params["normalize_nfc"]),
+        )
+        return [self._format_spans(doc_spans, params) for doc_spans in raw_results]
+
+    def preprocess(self, input_: Any, **preprocess_parameters: Any) -> Dict[str, Any]:
+        del preprocess_parameters
+        return {"raw_text": self._extract_text(input_)}
+
+    def _forward(self, model_inputs: Dict[str, Any], **forward_parameters: Any) -> Dict[str, Any]:
+        del forward_parameters
+        return {"raw_text": model_inputs["raw_text"]}
+
+    def postprocess(self, model_outputs: Dict[str, Any], **postprocess_parameters: Any) -> List[Dict[str, Any]]:
+        return self._predict_batch_texts([model_outputs["raw_text"]], postprocess_parameters)[0]
+
+    def __call__(
+        self,
+        inputs: Any,
+        *args: Any,
+        num_workers: Optional[int] = None,
+        batch_size: Optional[int] = None,
+        **kwargs: Any,
+    ) -> Any:
+        del args, num_workers
+        _, _, call_post = self._sanitize_parameters(**kwargs)
+        params = {**getattr(self, "_postprocess_params", {}), **call_post}
+        eff_bs = max(1, int(batch_size or getattr(self, "_batch_size", None) or 8))
+
+        if isinstance(inputs, str) or (isinstance(inputs, dict) and "text" in inputs):
+            return self._predict_batch_texts([self._extract_text(inputs)], params)[0]
+
+        if isinstance(inputs, (list, tuple)):
+            texts = [self._extract_text(x) for x in inputs]
+            outputs: List[List[Dict[str, Any]]] = []
+            for start_i in range(0, len(texts), eff_bs):
+                outputs.extend(self._predict_batch_texts(texts[start_i : start_i + eff_bs], params))
+            return outputs
+
+        if isinstance(inputs, Iterable):
+            def _gen():
+                chunk: List[str] = []
+                for item in inputs:
+                    chunk.append(self._extract_text(item))
+                    if len(chunk) >= eff_bs:
+                        yield from self._predict_batch_texts(chunk, params)
+                        chunk = []
+                if chunk:
+                    yield from self._predict_batch_texts(chunk, params)
+
+            return _gen()
+
+        return self._predict_batch_texts([self._extract_text(inputs)], params)[0]
+
+
+__all__ = [
+    "BlotPIIConfig",
+    "BlotPIIForTokenClassification",
+    "BlotPIITokenClassificationOutput",
+    "BlotPIITokenClassificationPipeline",
+]

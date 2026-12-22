@@ -212,3 +212,125 @@ def test_onnx_predictor_batch_delegation():
     assert len(batch_spans) == 2
     batch_redacted = dummy.redact_batch(["a@b.com", "c@d.com"])
     assert [r["text"] for r in batch_redacted] == ["[PRIVATE_EMAIL]", "[PRIVATE_EMAIL]"]
+
+
+def test_default_policy_and_custom_pipeline_config():
+    import pytest
+
+    raw_cfg = json.loads((REPO_ROOT / "configs" / "config.json").read_text(encoding="utf-8"))
+    assert raw_cfg["default_policy"] == "strict_private"
+    assert list(raw_cfg["custom_pipelines"].keys()) == ["token-classification"]
+    assert raw_cfg["custom_pipelines"]["token-classification"]["impl"] == (
+        "modeling_blot.BlotPIITokenClassificationPipeline"
+    )
+
+    cfg = BlotPIIConfig.from_json_file(str(REPO_ROOT / "configs" / "config.json"))
+    assert cfg.default_policy == "strict_private"
+    cfg_broad = BlotPIIConfig(default_policy="broad_gdpr")
+    assert cfg_broad.default_policy == "broad_gdpr"
+    with pytest.raises(ValueError, match="default_policy"):
+        BlotPIIConfig(default_policy="invalid_policy")
+
+
+def test_custom_token_classification_pipeline_bioes_and_policies():
+    import transformers.utils.import_utils as _tf_iu
+
+    try:
+        import torchvision  # noqa: F401
+    except Exception:
+        _tf_iu._torchvision_available = False
+    from blot_pii import BlotPIITokenClassificationPipeline
+
+    class _DummyTokenizer:
+        pass
+
+    class _DummyModel:
+        def __init__(self, default_policy: str = "strict_private") -> None:
+            self.config = BlotPIIConfig(default_policy=default_policy)
+            self.calls: list[tuple[list[str], str]] = []
+
+        def predict(self, texts, tokenizer, *, policy="strict_private", **kwargs):
+            del tokenizer, kwargs
+            batch = [texts] if isinstance(texts, str) else list(texts)
+            self.calls.append((batch, policy))
+            out = []
+            for text in batch:
+                spans = []
+                if "Sarah Jenkins" in text:
+                    s = text.index("Sarah Jenkins")
+                    # Represents a multi-token BIOES span (B-private_person + E-private_person)
+                    spans.append(
+                        {
+                            "label": "private_person",
+                            "start": s,
+                            "end": s + len("Sarah Jenkins"),
+                            "text": "Sarah Jenkins",
+                            "score": 0.94,
+                        }
+                    )
+                if policy == "broad_gdpr" and "Acme Corp." in text:
+                    s = text.index("Acme Corp.")
+                    spans.append(
+                        {
+                            "label": "organization",
+                            "start": s,
+                            "end": s + len("Acme Corp."),
+                            "text": "Acme Corp.",
+                            "score": 0.91,
+                        }
+                    )
+                out.append(spans)
+            return out[0] if isinstance(texts, str) else out
+
+    def _make_pipe(model_obj, **init_kwargs):
+        pipe = BlotPIITokenClassificationPipeline.__new__(BlotPIITokenClassificationPipeline)
+        pipe.model = model_obj
+        pipe.tokenizer = _DummyTokenizer()
+        pipe._batch_size = init_kwargs.pop("batch_size", None)
+        _, _, pipe._postprocess_params = pipe._sanitize_parameters(**init_kwargs)
+        return pipe
+
+    sample = "Contact Sarah Jenkins at Acme Corp."
+    m_strict = _DummyModel(default_policy="strict_private")
+    pipe = _make_pipe(m_strict, aggregation_strategy="simple")
+
+    # Single string (strict default): intact multi-token span, no Acme Corp.
+    res_strict = pipe(sample)
+    assert res_strict == [
+        {
+            "entity_group": "private_person",
+            "score": 0.94,
+            "word": "Sarah Jenkins",
+            "start": 8,
+            "end": 21,
+        }
+    ]
+
+    # Call-time policy="broad_gdpr" adds organization
+    res_broad = pipe(sample, policy="broad_gdpr")
+    assert [(r["entity_group"], r["word"]) for r in res_broad] == [
+        ("private_person", "Sarah Jenkins"),
+        ("organization", "Acme Corp."),
+    ]
+
+    # List input with batch_size=2
+    batch_res = pipe([sample, sample, sample], batch_size=2)
+    assert len(batch_res) == 3
+    assert all(len(doc) == 1 and doc[0]["word"] == "Sarah Jenkins" for doc in batch_res)
+
+    # Generator input streams cleanly
+    gen_res = pipe((s for s in [sample, sample]), batch_size=2, policy="broad_gdpr")
+    materialized = list(gen_res)
+    assert len(materialized) == 2
+    assert all(len(doc) == 2 for doc in materialized)
+
+    # aggregation_strategy="none" emits `entity` & `index`
+    res_none = pipe(sample, aggregation_strategy="none")
+    assert res_none[0]["entity"] == "S-private_person"
+    assert res_none[0]["index"] == 0
+
+    # config.default_policy="broad_gdpr" controls default without call-time policy arg
+    m_broad_default = _DummyModel(default_policy="broad_gdpr")
+    pipe_broad = _make_pipe(m_broad_default, aggregation_strategy="simple")
+    res_cfg_broad = pipe_broad(sample)
+    assert [r["entity_group"] for r in res_cfg_broad] == ["private_person", "organization"]

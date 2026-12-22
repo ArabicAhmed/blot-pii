@@ -12,21 +12,26 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 def render_benchmarks(out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Warm parchment + calm sage highlight palette (editorial minimal)
+    # Warm parchment + dual-column editorial palette (sage for Strict, slate-blue for Broad)
     BG = "#FAF9F5"
     HEADER_BG = "#F3F1EA"
-    BLOT_HEADER_BG = "#D7E1CC"
-    BLOT_CELL_BG = "#E9EFE3"
-    BLOT_ACCENT = "#486B3E"
+    STRICT_HDR = "#D7E1CC"
+    STRICT_CELL = "#E9EFE3"
+    STRICT_ACCENT = "#486B3E"
+    BROAD_HDR = "#D3DCE8"
+    BROAD_CELL = "#E8EEF5"
+    BROAD_ACCENT = "#3E5B7D"
     BORDER = "#E5E2D8"
     TEXT_PRIMARY = "#191918"
     TEXT_MUTED = "#6E6B63"
-    TEXT_BLOT = "#1A2E14"
+    TEXT_STRICT = "#1A2E14"
+    TEXT_BROAD = "#18293D"
     PILL_BG = "#EFECE4"
     PILL_ACTIVE_BG = "#FFFFFF"
 
     columns = [
-        "Blot-PII",
+        "Blot-PII\nStrict",
+        "Blot-PII\nBroad",
         "OpenAI\nPrivacy Filter",
         "Perplexity\nPII-Tracer",
         "OpenMed",
@@ -34,14 +39,14 @@ def render_benchmarks(out_path: Path) -> None:
         "NVIDIA\nGLiNER-PII",
     ]
 
-    # Each cell: (value_str, subtle_note, is_row_best)
-    # Strict discipline: ONE clean number per cell; short plain-English note only when clarifying a variant/policy.
+    # Strict discipline: ONE clean number per cell; short note only when clarifying a model variant.
     rows = [
         (
             "Multilingual PII masking",
             "PIIMB (Avg F2 ↑)",
             [
-                ("84.2%", "Broad policy", True),
+                ("68.9%", "", False),
+                ("84.2%", "", True),
                 ("66.2%", "", False),
                 ("–", "", False),
                 ("83.6%", "v2", False),
@@ -54,6 +59,7 @@ def render_benchmarks(out_path: Path) -> None:
             "PII-Zero (False-alarm rate ↓)",
             [
                 ("45.0%", "", True),
+                ("84.2%", "", False),
                 ("77.6%", "", False),
                 ("92.0%", "", False),
                 ("98.1%", "v2", False),
@@ -65,10 +71,11 @@ def render_benchmarks(out_path: Path) -> None:
             "Structured & enterprise",
             "ScienceSoft PIIBench (Avg F1 ↑)",
             [
-                ("86.7%", "Broad policy", True),
-                ("51.8%", "", False),
+                ("49.7%", "", False),
+                ("79.1%", "", True),
+                ("51.1%", "", False),
                 ("–", "", False),
-                ("66.0%", "Large", False),
+                ("68.9%", "Small", False),
                 ("–", "", False),
                 ("75.3%", "", False),
             ],
@@ -78,6 +85,7 @@ def render_benchmarks(out_path: Path) -> None:
             "RedactionBench (R-Score ↑)",
             [
                 ("61.0%", "", True),
+                ("40.7%", "", False),
                 ("53.3%", "", False),
                 ("60.1%", "", False),
                 ("38.1%", "Large", False),
@@ -86,34 +94,11 @@ def render_benchmarks(out_path: Path) -> None:
             ],
         ),
         (
-            "Legal & medical NER",
-            "SPY (Exact Span F1 ↑)",
-            [
-                ("63.8%", "", True),
-                ("38.0%", "", False),
-                ("–", "", False),
-                ("–", "", False),
-                ("47.7%", "", False),
-                ("40.0%", "", False),
-            ],
-        ),
-        (
-            "Chinese formal & chat",
-            "PIIBench-ZH (Exact Span F1 ↑)",
-            [
-                ("94.5%", "", True),
-                ("56.2%", "", False),
-                ("–", "", False),
-                ("–", "", False),
-                ("46.1%", "", False),
-                ("18.6%", "", False),
-            ],
-        ),
-        (
             "Multilingual synthetic PII",
             "ai4privacy-300k (Token F1 ↑)",
             [
                 ("90.2%", "", False),
+                ("–", "", False),
                 ("96.0%", "", True),
                 ("–", "", False),
                 ("–", "", False),
@@ -126,6 +111,7 @@ def render_benchmarks(out_path: Path) -> None:
             "CredData (Span F1 ↑)",
             [
                 ("38.3%", "", False),
+                ("–", "", False),
                 ("52.9%", "", True),
                 ("–", "", False),
                 ("–", "", False),
@@ -135,7 +121,7 @@ def render_benchmarks(out_path: Path) -> None:
         ),
     ]
 
-    fig_w = 13.8
+    fig_w = 14.6
     header_h = 0.88
     row_h = 0.84
     top_pad = 0.96
@@ -200,7 +186,7 @@ def render_benchmarks(out_path: Path) -> None:
     ax.text(
         right_x,
         fig_h - 0.50,
-        "Pure neural inference · Default thresholds",
+        "Default thresholds · No regex or checksum filters",
         ha="right",
         va="center",
         fontsize=9.2,
@@ -211,7 +197,7 @@ def render_benchmarks(out_path: Path) -> None:
     table_bottom = table_top - header_h - len(rows) * row_h
 
     # Balanced column proportions
-    col_widths = [3.40, 1.66, 1.66, 1.56, 1.48, 1.54, 1.54]
+    col_widths = [3.35, 1.48, 1.48, 1.62, 1.54, 1.42, 1.48, 1.48]
     scale = table_w / sum(col_widths)
     col_widths = [w * scale for w in col_widths]
     col_x = [left_x]
@@ -242,29 +228,38 @@ def render_benchmarks(out_path: Path) -> None:
     hdr_rect.set_clip_path(outer_clip)
     ax.add_patch(hdr_rect)
 
-    # Highlight Blot-PII column
-    bx0, bw = col_x[1], col_widths[1]
+    # Highlight Blot-PII Strict (sage) and Blot-PII Broad (slate-blue)
+    sx0, sw = col_x[1], col_widths[1]
+    bx0, bw = col_x[2], col_widths[2]
     for r in (
-        Rectangle((bx0, table_top - header_h), bw, header_h, facecolor=BLOT_HEADER_BG, edgecolor="none", zorder=3),
-        Rectangle((bx0, table_bottom), bw, table_top - header_h - table_bottom, facecolor=BLOT_CELL_BG, edgecolor="none", zorder=2),
-        Rectangle((bx0, table_top - 0.045), bw, 0.045, facecolor=BLOT_ACCENT, edgecolor="none", zorder=5),
+        Rectangle((sx0, table_top - header_h), sw, header_h, facecolor=STRICT_HDR, edgecolor="none", zorder=3),
+        Rectangle((sx0, table_bottom), sw, table_top - header_h - table_bottom, facecolor=STRICT_CELL, edgecolor="none", zorder=2),
+        Rectangle((sx0, table_top - 0.045), sw, 0.045, facecolor=STRICT_ACCENT, edgecolor="none", zorder=5),
+        Rectangle((bx0, table_top - header_h), bw, header_h, facecolor=BROAD_HDR, edgecolor="none", zorder=3),
+        Rectangle((bx0, table_bottom), bw, table_top - header_h - table_bottom, facecolor=BROAD_CELL, edgecolor="none", zorder=2),
+        Rectangle((bx0, table_top - 0.045), bw, 0.045, facecolor=BROAD_ACCENT, edgecolor="none", zorder=5),
     ):
         r.set_clip_path(outer_clip)
         ax.add_patch(r)
 
     # Header titles (clean model names only)
     for ci, cname in enumerate(columns, start=1):
-        x_pad = col_x[ci] + 0.20
-        is_blot = ci == 1
+        x_pad = col_x[ci] + 0.18
+        if ci == 1:
+            hdr_fg = TEXT_STRICT
+        elif ci == 2:
+            hdr_fg = TEXT_BROAD
+        else:
+            hdr_fg = TEXT_PRIMARY
         ax.text(
             x_pad,
             table_top - header_h * 0.50,
             cname,
             ha="left",
             va="center",
-            fontsize=11.0 if is_blot else 10.2,
+            fontsize=10.8 if ci in (1, 2) else 10.1,
             fontweight="bold",
-            color=TEXT_BLOT if is_blot else TEXT_PRIMARY,
+            color=hdr_fg,
             linespacing=1.22,
             zorder=6,
         )
@@ -320,16 +315,17 @@ def render_benchmarks(out_path: Path) -> None:
         )
 
         for ci, (v_str, note, is_best) in enumerate(vals, start=1):
-            x_pad = col_x[ci] + 0.20
-            is_blot = ci == 1
+            x_pad = col_x[ci] + 0.18
             if v_str == "–":
                 fg = TEXT_MUTED
-            elif is_blot and is_best:
-                fg = TEXT_BLOT
+            elif ci == 1 and is_best:
+                fg = TEXT_STRICT
+            elif ci == 2 and is_best:
+                fg = TEXT_BROAD
             else:
                 fg = TEXT_PRIMARY
 
-            # Align all scores on the same top baseline across each row (matching editorial reference)
+            # Align all scores on the same top baseline across each row
             y_val = y_hi
 
             ax.text(
@@ -338,7 +334,7 @@ def render_benchmarks(out_path: Path) -> None:
                 v_str,
                 ha="left",
                 va="center",
-                fontsize=11.2 if is_best else 10.6,
+                fontsize=11.1 if is_best else 10.5,
                 fontweight="bold" if is_best else "normal",
                 color=fg,
                 zorder=6,
@@ -351,7 +347,7 @@ def render_benchmarks(out_path: Path) -> None:
                     ha="left",
                     va="center",
                     fontsize=8.3,
-                    color=BLOT_ACCENT if is_blot else TEXT_MUTED,
+                    color=TEXT_MUTED,
                     zorder=6,
                 )
 
@@ -359,8 +355,8 @@ def render_benchmarks(out_path: Path) -> None:
     ax.text(
         left_x + 0.04,
         table_bottom - 0.28,
-        "Bold = top score per row (lower is better on PII-Zero). "
-        "Broad policy matches benchmarks that annotate organizations and public entities.",
+        "Bold = top open-weight PII model per row (lower is better on PII-Zero). "
+        "Both Blot-PII columns run from the same checkpoint.",
         ha="left",
         va="center",
         fontsize=8.3,
