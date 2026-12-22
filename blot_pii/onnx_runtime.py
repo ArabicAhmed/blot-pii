@@ -629,3 +629,53 @@ class BlotONNXPredictor:
             "text": redact_spans(text, spans, placeholder=placeholder, mask_style=mask_style),
             "spans": spans,
         }
+
+    def predict_batch(
+        self,
+        texts: Sequence[str],
+        *,
+        policy: str = "strict_private",
+        operating_point: str = "default",
+        broad_operating_point: Optional[str] = None,
+        confidence_threshold: float = 0.0,
+        max_window_tokens: int = 2048,
+    ) -> List[List[Dict[str, Any]]]:
+        """Run calibrated PII detection over a sequence of texts."""
+        return [
+            self.predict(
+                t,
+                policy=policy,
+                operating_point=operating_point,
+                broad_operating_point=broad_operating_point,
+                confidence_threshold=confidence_threshold,
+                max_window_tokens=max_window_tokens,
+            )
+            for t in texts
+        ]
+
+    def redact_batch(
+        self,
+        texts: Sequence[str],
+        *,
+        policy: str = "strict_private",
+        operating_point: str = "default",
+        broad_operating_point: Optional[str] = None,
+        confidence_threshold: float = 0.0,
+        placeholder: str = "[{label}]",
+        mask_style: Optional[str] = None,
+        max_window_tokens: int = 2048,
+    ) -> List[Dict[str, Any]]:
+        """Run calibrated PII redaction over a sequence of texts."""
+        return [
+            self.redact(
+                t,
+                policy=policy,
+                operating_point=operating_point,
+                broad_operating_point=broad_operating_point,
+                confidence_threshold=confidence_threshold,
+                placeholder=placeholder,
+                mask_style=mask_style,
+                max_window_tokens=max_window_tokens,
+            )
+            for t in texts
+        ]

@@ -8,6 +8,7 @@ from .configuration_blot import (
     BlotPIIConfig,
     build_bioes_label_maps,
 )
+from .evaluate import evaluate_dataset, load_jsonl, score_predictions
 from .onnx_runtime import BlotONNXPredictor, redact_spans
 
 __version__ = "1.0.0"
@@ -19,7 +20,10 @@ __all__ = [
     "BlotPIIForTokenClassification",
     "BlotONNXPredictor",
     "build_bioes_label_maps",
+    "evaluate_dataset",
+    "load_jsonl",
     "redact_spans",
+    "score_predictions",
 ]
 
 

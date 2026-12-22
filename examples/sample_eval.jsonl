@@ -1,0 +1,5 @@
+{"text": "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com or +1-415-829-3301 regarding Acme Corp.", "spans": [{"start": 8, "end": 21, "label": "private_person"}, {"start": 28, "end": 38, "label": "private_date"}, {"start": 58, "end": 77, "label": "private_email"}, {"start": 81, "end": 96, "label": "private_phone"}]}
+{"text": "Barack Obama met with executives from Google and Microsoft in Paris on July 14, 2015 to discuss open standards.", "spans": []}
+{"text": "Billing record for Marcus Vance at 742 Market Street, Apt 4B, account #4532-8910-2231-4455.", "spans": [{"start": 19, "end": 31, "label": "private_person"}, {"start": 35, "end": 60, "label": "private_address"}, {"start": 71, "end": 90, "label": "account_number"}]}
+{"text": "Please contact Elena Morales at e.morales@northstar.io before Friday.", "spans": [{"start": 15, "end": 28, "label": "private_person"}, {"start": 32, "end": 54, "label": "private_email"}]}
+{"text": "The quarterly engineering review covered PostgreSQL indexing and Linux kernel memory tuning.", "spans": []}

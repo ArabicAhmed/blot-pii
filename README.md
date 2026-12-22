@@ -115,9 +115,15 @@ blot-pii --policy broad_gdpr --json "Barack Obama met with executives from Googl
 
 # Pipe a file through stdin
 cat document.txt | blot-pii --operating-point high_precision
+
+# Evaluate on your own labeled JSONL dataset
+blot-pii eval examples/sample_eval.jsonl --policy strict_private
+
+# Fine-tune on custom JSONL data (full fine-tune, --freeze-backbone, or --lora)
+blot-pii train train.jsonl --val-file val.jsonl --output-dir ./blot-finetuned --epochs 3
 ```
 
-Or use `BlotONNXPredictor` in Python for full BIOES CRF decoding and boundary trimming on CPU without PyTorch:
+Or use `BlotONNXPredictor` in Python for full BIOES CRF decoding and boundary trimming on CPU without PyTorch (single text or batch):
 
 ```python
 from blot_pii import BlotONNXPredictor
@@ -128,6 +134,9 @@ result = predictor.redact(
     policy="strict_private",
 )
 print(result["text"])
+
+# Batch redaction
+results = predictor.redact_batch(["Email alice@acme.io", "Call +1-415-829-3301"])
 ```
 
 ### ONNX Runtime (CPU & WebGPU)
@@ -346,13 +355,14 @@ This repository contains the standalone Blot-PII Python package, CLI, ONNX expor
 
 | Path | Description |
 |---|---|
-| `blot_pii/` | Standalone PyTorch model (`modeling_blot.py`, `configuration_blot.py`), calibrated ONNX predictor (`onnx_runtime.py`), and `blot-pii` CLI |
+| `blot_pii/` | Standalone PyTorch model (`modeling_blot.py`, `configuration_blot.py`), calibrated ONNX predictor (`onnx_runtime.py`), JSONL evaluator (`evaluate.py`), fine-tuner (`finetune.py`), and `blot-pii` CLI |
 | `configs/` | Model architecture config, Viterbi operating points, and portable CRF parameters |
 | `demo/web/` | 100% client-side WebGPU / WASM browser demo (`index.html`, `blot_engine.js`) |
 | `demo/gradio/` | Local CPU Gradio application (`app.py`) |
-| `examples/` | Minimal PyTorch and ONNX CPU quickstart scripts |
+| `examples/` | PyTorch and ONNX CPU quickstarts plus synthetic `sample_eval.jsonl` fixture |
 | `scripts/` | ONNX FP16/Q4/Q4F16 exporter (`export_onnx.py`) and benchmark chart renderer (`render_benchmark_card.py`) |
-| `tests/` | Unit tests for configuration, NFC remapping, BIOES CRF decoding, boundary trimming, and CLI |
+| `tests/` | Unit tests for configuration, NFC remapping, BIOES CRF decoding, evaluation, fine-tuning alignment, and CLI |
+| `SECURITY.md` | Security reporting policy and privacy deployment guidance |
 
 ### Running Tests
 

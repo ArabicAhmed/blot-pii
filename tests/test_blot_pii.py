@@ -15,8 +15,11 @@ from blot_pii import (
     build_bioes_label_maps,
     redact_spans,
 )
-from blot_pii.cli import build_parser
+from blot_pii.cli import _normalize_argv, build_parser
+from blot_pii.evaluate import load_jsonl, score_predictions
+from blot_pii.finetune import align_spans_to_bioes
 from blot_pii.onnx_runtime import (
+    BlotONNXPredictor,
     bioes_tags_to_spans,
     build_calibration_masks,
     merge_dual_head_spans,
@@ -127,10 +130,85 @@ def test_redact_spans_styles():
     assert "Sarah Jenkins" not in blocked and "s.jenkins@gmail.com" not in blocked
 
 
-def test_cli_parser_defaults():
-    args = build_parser().parse_args(["hello world", "--policy", "broad_gdpr", "--json"])
+def test_cli_parser_subcommands():
+    # Shorthand direct text maps to `redact`
+    args = build_parser().parse_args(_normalize_argv(["hello world", "--policy", "broad_gdpr", "--json"]))
+    assert args.command == "redact"
     assert args.text == "hello world"
     assert args.policy == "broad_gdpr"
     assert args.backend == "onnx"
     assert args.variant == "q4"
     assert args.as_json is True
+
+    # Explicit `eval` subcommand
+    eval_args = build_parser().parse_args(["eval", "examples/sample_eval.jsonl", "--policy", "strict_private"])
+    assert eval_args.command == "eval"
+    assert eval_args.data == Path("examples/sample_eval.jsonl")
+
+    # Explicit `train` subcommand
+    train_args = build_parser().parse_args(
+        ["train", "examples/sample_eval.jsonl", "--output-dir", "./out", "--epochs", "2", "--lora"]
+    )
+    assert train_args.command == "train"
+    assert train_args.epochs == 2
+    assert train_args.lora is True
+
+
+def test_sample_eval_jsonl_and_scoring():
+    docs = load_jsonl(REPO_ROOT / "examples" / "sample_eval.jsonl")
+    assert len(docs) == 5
+    # Verify every span slice in the synthetic fixture is valid and trimmed
+    for doc in docs:
+        txt = doc["text"]
+        for sp in doc["spans"]:
+            piece = txt[sp["start"] : sp["end"]]
+            assert piece == piece.strip() and len(piece) > 0
+
+    # Perfect predictions should score 1.0 F1 and 0.0 clean-doc FPR
+    perfect = score_predictions(docs, [d["spans"] for d in docs])
+    assert perfect["strict_span"]["f1"] == 1.0
+    assert perfect["overlap_span_typed"]["f1"] == 1.0
+    assert perfect["clean_docs"] == 2
+    assert perfect["clean_doc_fpr"] == 0.0
+
+    # Spurious prediction on a clean doc should raise clean_doc_fpr to 0.5
+    noisy_preds = [list(d["spans"]) for d in docs]
+    noisy_preds[1].append({"start": 0, "end": 12, "label": "private_person"})
+    noisy = score_predictions(docs, noisy_preds)
+    assert noisy["clean_doc_fpr"] == 0.5
+    assert noisy["strict_span"]["fp"] == 1
+
+
+def test_align_spans_to_bioes():
+    _, label2id = build_bioes_label_maps(STRICT_ENTITY_TYPES)
+    # Tokens: "Patient", " ", "Sarah", " ", "Jenkins", " ", "s@x.io"
+    offsets = [(0, 7), (7, 8), (8, 13), (13, 14), (14, 21), (21, 22), (22, 28)]
+    spans = [
+        {"start": 8, "end": 21, "label": "private_person"},
+        {"start": 22, "end": 28, "label": "private_email"},
+    ]
+    ids = align_spans_to_bioes(offsets, spans, label2id)
+    assert ids == [
+        0,
+        0,
+        label2id["B-private_person"],
+        label2id["I-private_person"],
+        label2id["E-private_person"],
+        0,
+        label2id["S-private_email"],
+    ]
+
+
+def test_onnx_predictor_batch_delegation():
+    class _DummyPredictor(BlotONNXPredictor):
+        def __init__(self) -> None:
+            pass
+
+        def predict(self, text: str, **kwargs):
+            return [{"label": "private_email", "start": 0, "end": len(text), "text": text, "score": 0.99}]
+
+    dummy = _DummyPredictor()
+    batch_spans = dummy.predict_batch(["a@b.com", "c@d.com"])
+    assert len(batch_spans) == 2
+    batch_redacted = dummy.redact_batch(["a@b.com", "c@d.com"])
+    assert [r["text"] for r in batch_redacted] == ["[PRIVATE_EMAIL]", "[PRIVATE_EMAIL]"]
