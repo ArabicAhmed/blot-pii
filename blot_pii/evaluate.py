@@ -176,14 +176,14 @@ def evaluate_dataset(
         import torch
         from transformers import AutoModelForTokenClassification, AutoTokenizer
 
-        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir, trust_remote_code=True)
         dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
         model = AutoModelForTokenClassification.from_pretrained(
             model_id_or_dir,
             trust_remote_code=True,
             dtype=dtype,
-            device_map="auto" if torch.cuda.is_available() else None,
-        )
+        ).to(device)
         preds = model.predict(
             texts,
             tokenizer,

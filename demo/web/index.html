@@ -944,22 +944,17 @@
     ];
 
     const CODE_SNIPPETS = {
-      pytorch: `import torch
-from transformers import AutoModelForTokenClassification, AutoTokenizer
+      pytorch: `from transformers import AutoModelForTokenClassification
 
-model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id)
 model = AutoModelForTokenClassification.from_pretrained(
-    model_id,
+    "ArabicAhmed/blot-pii",
     trust_remote_code=True,
-    dtype=torch.bfloat16,
-    device_map="auto",
-)
+)  # add .to("cuda") for GPU
 
 text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
-spans = model.predict(text, tokenizer=tokenizer, policy="strict_private")
+spans = model.predict(text)
 print(spans)
-print(model.redact(text, tokenizer=tokenizer, policy="strict_private")["text"])`,
+print(model.redact(text)["text"])`,
 
       onnx_py: `import numpy as np, onnxruntime as ort
 from huggingface_hub import hf_hub_download

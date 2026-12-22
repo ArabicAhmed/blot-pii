@@ -334,3 +334,74 @@ def test_custom_token_classification_pipeline_bioes_and_policies():
     pipe_broad = _make_pipe(m_broad_default, aggregation_strategy="simple")
     res_cfg_broad = pipe_broad(sample)
     assert [r["entity_group"] for r in res_cfg_broad] == ["private_person", "organization"]
+
+
+def test_crf_meta_device_buffer_reinit_and_empty_char_morph():
+    import torch
+    import transformers.utils.import_utils as _tf_iu
+
+    try:
+        import torchvision  # noqa: F401
+    except Exception:
+        _tf_iu._torchvision_available = False
+    from blot_pii.modeling_blot import BlotCharMorphAdapter, ConstrainedBIOESCRF
+
+    # Simulate transformers>=5 meta-device instantiation followed by to_empty()
+    with torch.device("meta"):
+        crf = ConstrainedBIOESCRF(list(STRICT_ENTITY_TYPES))
+    assert crf._masks_initialized is False
+
+    crf = crf.to_empty(device="cpu")
+    with torch.no_grad():
+        # Populate learned parameters with known sentinel values; scramble non-persistent masks
+        crf.start_transitions.fill_(0.25)
+        crf.end_transitions.fill_(-0.5)
+        crf.transitions.fill_(0.125)
+        crf.start_ok.zero_()
+        crf.end_ok.zero_()
+        crf.trans_ok.zero_()
+        crf.m_bg_stay.fill_(99.0)
+
+    # First call to _effective_potentials must lazily rebuild all 9 masks without touching learned weights
+    start_p, end_p, trans_p = crf._effective_potentials()
+    assert crf._masks_initialized is True
+    assert int(crf.start_ok.sum().item()) == 17
+    assert int(crf.end_ok.sum().item()) == 17
+    assert int(crf.trans_ok.sum().item()) == 321
+    assert float(crf.m_bg_stay.max().item()) == 1.0
+    assert torch.allclose(crf.start_transitions, torch.full_like(crf.start_transitions, 0.25))
+    assert torch.allclose(crf.end_transitions, torch.full_like(crf.end_transitions, -0.5))
+    assert torch.allclose(crf.transitions, torch.full_like(crf.transitions, 0.125))
+    assert bool(torch.isfinite(start_p).all()) and bool(torch.isfinite(end_p).all()) and bool(torch.isfinite(trans_p).all())
+
+    # Empty sequence (seq_len=0) through multi-scale Conv1d char-morphology adapter must not crash
+    morph = BlotCharMorphAdapter(hidden_size=32, vocab_size=64, morph_dim=8, morph_hidden=16, kernel_sizes=[3, 5, 9])
+    empty_ids = torch.empty((1, 0), dtype=torch.long)
+    delta, delta_out, feat = morph(empty_ids, dtype=torch.float32)
+    assert tuple(delta.shape) == (1, 0, 32)
+    assert delta_out is not None and tuple(delta_out.shape) == (1, 0, 32)
+    assert tuple(feat.shape) == (1, 0, 8)
+
+
+def test_optional_tokenizer_resolution_and_error():
+    import pytest
+    import transformers.utils.import_utils as _tf_iu
+
+    try:
+        import torchvision  # noqa: F401
+    except Exception:
+        _tf_iu._torchvision_available = False
+    from blot_pii.modeling_blot import BlotPIIForTokenClassification
+
+    stub = BlotPIIForTokenClassification.__new__(BlotPIIForTokenClassification)
+    stub.config = BlotPIIConfig()
+    stub.config._name_or_path = ""
+    stub._tokenizer_cache = None
+
+    sentinel = object()
+    assert stub._resolve_tokenizer(sentinel) is sentinel
+    with pytest.raises(ValueError, match="tokenizer was not provided"):
+        stub._resolve_tokenizer(None)
+
+    stub._tokenizer_cache = sentinel
+    assert stub._resolve_tokenizer(None) is sentinel

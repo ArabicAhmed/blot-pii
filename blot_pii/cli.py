@@ -146,14 +146,14 @@ def _cmd_redact(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         import torch
         from transformers import AutoModelForTokenClassification, AutoTokenizer
 
-        tokenizer = AutoTokenizer.from_pretrained(args.model)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
         dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
         model = AutoModelForTokenClassification.from_pretrained(
             args.model,
             trust_remote_code=True,
             dtype=dtype,
-            device_map="auto" if torch.cuda.is_available() else None,
-        )
+        ).to(device)
         spans = model.predict(
             text,
             tokenizer,

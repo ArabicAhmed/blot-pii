@@ -739,18 +739,15 @@ Bold marks the top open-weight PII model per row (lower is better on PII-Zero). 
 CODE_MD = """
 ### 1. PyTorch / Transformers (`model.predict()` & `model.redact()`)
 ```python
-import torch
-from transformers import AutoModelForTokenClassification, AutoTokenizer
+from transformers import AutoModelForTokenClassification
 
-model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id)
 model = AutoModelForTokenClassification.from_pretrained(
-    model_id, trust_remote_code=True, torch_dtype=torch.bfloat16, device_map="auto"
-)
+    "ArabicAhmed/blot-pii", trust_remote_code=True
+)  # add .to("cuda") for GPU
 
 text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
-print(model.predict(text, tokenizer, policy="strict_private"))
-print(model.redact(text, tokenizer, policy="broad_gdpr")["text"])
+print(model.predict(text))
+print(model.redact(text, policy="broad_gdpr")["text"])
 ```
 
 ### 2. Ultra-Fast Local CPU (`onnxruntime` + `376.7 MiB` Q4 ONNX)

@@ -744,6 +744,13 @@ class BlotCharMorphAdapter(nn.Module):
         return_conv_feat: bool = True,
         return_post_norm_delta: bool = True,
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor], torch.Tensor]:
+        bsz, seq_len = input_ids.shape[:2]
+        if bsz == 0 or seq_len == 0:
+            zero_h = input_ids.new_zeros((bsz, seq_len, self.hidden_size), dtype=dtype)
+            zero_out = zero_h if (return_post_norm_delta and self.post_norm_skip) else None
+            zero_feat = input_ids.new_zeros((bsz, seq_len, self.morph_dim), dtype=dtype)
+            return zero_h, zero_out, zero_feat
+
         ids = input_ids.long().clamp(0, self.vocab_size - 1)
         raw_feat = F.embedding(ids, self.vocab_morph_table).to(torch.float32) * (1.0 / 255.0)
 
@@ -1315,29 +1322,77 @@ class ConstrainedBIOESCRF(nn.Module):
         self.center_transitions = bool(center_transitions)
 
         start_np, end_np, trans_np = _build_bioes_masks_np(self.entity_types)
-        self.register_buffer("start_ok", torch.from_numpy(start_np.copy()), persistent=False)
-        self.register_buffer("end_ok", torch.from_numpy(end_np.copy()), persistent=False)
-        self.register_buffer("trans_ok", torch.from_numpy(trans_np.copy()), persistent=False)
+        self.register_buffer("start_ok", torch.tensor(start_np, dtype=torch.bool), persistent=False)
+        self.register_buffer("end_ok", torch.tensor(end_np, dtype=torch.bool), persistent=False)
+        self.register_buffer("trans_ok", torch.tensor(trans_np, dtype=torch.bool), persistent=False)
 
         bg_stay, bg_to_start, end_to_bg, end_to_start, in_to_cont, in_to_end = _build_calibration_masks_np(
             self.entity_types
         )
-        self.register_buffer("m_bg_stay", torch.from_numpy(bg_stay), persistent=False)
-        self.register_buffer("m_bg_to_start", torch.from_numpy(bg_to_start), persistent=False)
-        self.register_buffer("m_end_to_bg", torch.from_numpy(end_to_bg), persistent=False)
-        self.register_buffer("m_end_to_start", torch.from_numpy(end_to_start), persistent=False)
-        self.register_buffer("m_in_to_cont", torch.from_numpy(in_to_cont), persistent=False)
-        self.register_buffer("m_in_to_end", torch.from_numpy(in_to_end), persistent=False)
+        self.register_buffer("m_bg_stay", torch.tensor(bg_stay, dtype=torch.float32), persistent=False)
+        self.register_buffer("m_bg_to_start", torch.tensor(bg_to_start, dtype=torch.float32), persistent=False)
+        self.register_buffer("m_end_to_bg", torch.tensor(end_to_bg, dtype=torch.float32), persistent=False)
+        self.register_buffer("m_end_to_start", torch.tensor(end_to_start, dtype=torch.float32), persistent=False)
+        self.register_buffer("m_in_to_cont", torch.tensor(in_to_cont, dtype=torch.float32), persistent=False)
+        self.register_buffer("m_in_to_end", torch.tensor(in_to_end, dtype=torch.float32), persistent=False)
 
         self.start_transitions = nn.Parameter(torch.zeros(self.num_labels, dtype=torch.float32))
         self.end_transitions = nn.Parameter(torch.zeros(self.num_labels, dtype=torch.float32))
         self.transitions = nn.Parameter(torch.zeros(self.num_labels, self.num_labels, dtype=torch.float32))
+        self._masks_initialized: bool = (
+            self.start_ok.device.type != "meta" and self.start_transitions.device.type != "meta"
+        )
+
+    def _apply(self, fn, recurse: bool = True):
+        was_meta = self.start_ok.device.type == "meta"
+        res = super()._apply(fn, recurse=recurse)
+        if self.start_ok.device.type == "meta" or was_meta:
+            self._masks_initialized = False
+        return res
+
+    def reset_mask_buffers(self) -> None:
+        """Populate non-persistent BIOES and calibration mask buffers on their current device.
+
+        Required under `transformers>=5` (and meta-device initialization), where
+        `from_pretrained()` instantiates modules on `meta` and materializes
+        `persistent=False` buffers via `to_empty()` without running `__init__` again.
+        """
+        dev = self.start_ok.device
+        if dev.type == "meta":
+            self._masks_initialized = False
+            return
+        start_np, end_np, trans_np = _build_bioes_masks_np(self.entity_types)
+        cal_masks = _build_calibration_masks_np(self.entity_types)
+        with torch.no_grad():
+            self.start_ok.copy_(torch.from_numpy(start_np.copy()).to(device=dev, dtype=self.start_ok.dtype))
+            self.end_ok.copy_(torch.from_numpy(end_np.copy()).to(device=dev, dtype=self.end_ok.dtype))
+            self.trans_ok.copy_(torch.from_numpy(trans_np.copy()).to(device=dev, dtype=self.trans_ok.dtype))
+            self.start_ok._is_hf_initialized = True
+            self.end_ok._is_hf_initialized = True
+            self.trans_ok._is_hf_initialized = True
+            for name, arr in zip(
+                (
+                    "m_bg_stay",
+                    "m_bg_to_start",
+                    "m_end_to_bg",
+                    "m_end_to_start",
+                    "m_in_to_cont",
+                    "m_in_to_end",
+                ),
+                cal_masks,
+            ):
+                buf = getattr(self, name)
+                buf.copy_(torch.from_numpy(arr.copy()).to(device=dev, dtype=buf.dtype))
+                buf._is_hf_initialized = True
+        self._masks_initialized = True
 
     def _effective_potentials(
         self,
         calibration: Optional[Dict[str, Any]] = None,
         temperature: float = 1.0,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if not getattr(self, "_masks_initialized", False) and self.start_ok.device.type != "meta":
+            self.reset_mask_buffers()
         inv_t = 1.0 / max(float(temperature), 1e-6)
         start = self.start_transitions.float() * inv_t
         end = self.end_transitions.float() * inv_t
@@ -1815,6 +1870,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
         super().__init__(config)
         self.config = config
         self._calibration_cache: Optional[Dict[str, Any]] = None
+        self._tokenizer_cache: Optional[Any] = None
 
         attn_impl = getattr(config, "_attn_implementation", None) or "sdpa"
         q_cfg = _build_qwen3_config(config, attn_implementation=attn_impl)
@@ -1984,6 +2040,8 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             nn.init.normal_(module.weight, mean=0.0, std=std)
             if module.padding_idx is not None:
                 module.weight.data[module.padding_idx].zero_()
+        elif isinstance(module, ConstrainedBIOESCRF):
+            module.reset_mask_buffers()
 
     def post_init(self) -> None:
         super().post_init()
@@ -1999,6 +2057,17 @@ class BlotPIIForTokenClassification(PreTrainedModel):
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor], Optional[Tuple[torch.Tensor, ...]]]:
         bsz, seq_len = input_ids.shape
         device = input_ids.device
+        if bsz == 0 or seq_len == 0:
+            emb_w = self.backbone.embed_tokens.weight
+            empty_h = emb_w.new_zeros((bsz, seq_len, self.hidden_size), device=device)
+            empty_morph = (
+                empty_h.new_zeros((bsz, seq_len, self.char_morph.morph_dim))
+                if self.char_morph is not None
+                else None
+            )
+            empty_doc = empty_h.new_zeros((bsz, self.hidden_size)) if self.doc_pool is not None else None
+            empty_all = (empty_h,) if output_hidden_states else None
+            return empty_h, empty_morph, empty_doc, empty_all
         if position_ids is None:
             position_ids = torch.arange(seq_len, device=device, dtype=torch.long).unsqueeze(0).expand(bsz, seq_len)
 
@@ -2121,7 +2190,9 @@ class BlotPIIForTokenClassification(PreTrainedModel):
         **kwargs,
     ) -> Union[Tuple[torch.Tensor, ...], BlotPIITokenClassificationOutput]:
         del token_type_ids, output_attentions, kwargs
-        use_return_dict = return_dict if return_dict is not None else self.config.use_return_dict
+        use_return_dict = (
+            return_dict if return_dict is not None else getattr(self.config, "return_dict", True)
+        )
         want_hidden = bool(output_hidden_states)
 
         hidden_states, morph_features, doc_vec, all_hidden = self._forward_backbone(
@@ -2244,11 +2315,27 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             f"Unknown operating_point={name!r}. Available: {sorted(set(DEFAULT_OPERATING_POINTS) | set(op_map.keys()))}"
         )
 
+    def _resolve_tokenizer(self, tokenizer: Optional[Any] = None) -> Any:
+        if tokenizer is not None:
+            return tokenizer
+        if self._tokenizer_cache is not None:
+            return self._tokenizer_cache
+        name_or_path = getattr(self.config, "_name_or_path", None)
+        if not name_or_path:
+            raise ValueError(
+                "tokenizer was not provided and model.config._name_or_path is empty; "
+                "pass `tokenizer=AutoTokenizer.from_pretrained(...)` explicitly."
+            )
+        from transformers import AutoTokenizer
+
+        self._tokenizer_cache = AutoTokenizer.from_pretrained(str(name_or_path), trust_remote_code=True)
+        return self._tokenizer_cache
+
     @torch.no_grad()
     def predict(
         self,
         texts: Union[str, Sequence[str]],
-        tokenizer: Any,
+        tokenizer: Any = None,
         *,
         policy: str = "strict_private",
         operating_point: Optional[str] = None,
@@ -2264,7 +2351,8 @@ class BlotPIIForTokenClassification(PreTrainedModel):
 
         Args:
             texts: A single string or sequence of strings.
-            tokenizer: Hugging Face tokenizer matching this model (`AutoTokenizer.from_pretrained(...)`).
+            tokenizer: Optional Hugging Face tokenizer matching this model. If omitted,
+                auto-loads and caches `AutoTokenizer.from_pretrained(self.config._name_or_path)`.
             policy: `"strict_private"` (8 core private PII & secret classes) or `"broad_gdpr"`
                 (14 classes: 8 strict private + 6 broad GDPR/contextual classes merged with Head-A precedence).
             operating_point: Head-A operating point (`"default"`, `"high_precision"`, or `"high_recall"`).
@@ -2282,6 +2370,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
         raw_texts: List[str] = [texts] if single_input else list(texts)
         if not raw_texts:
             return [] if single_input else []
+        tokenizer = self._resolve_tokenizer(tokenizer)
 
         head_a_op = self._resolve_operating_point(operating_point or "default")
         head_b_op = (
@@ -2445,7 +2534,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
     def redact(
         self,
         text: str,
-        tokenizer: Any,
+        tokenizer: Any = None,
         *,
         policy: str = "strict_private",
         operating_point: Optional[str] = None,

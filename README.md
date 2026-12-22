@@ -23,21 +23,41 @@ Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](htt
 pip install torch transformers
 ```
 
-### PyTorch (`transformers`)
-
-`model.predict()` and `model.redact()` run the full calibrated pipeline (Unicode normalization, BIOES CRF decoding, character-level boundary trimming, and calibrated confidence scores):
+### Transformers `pipeline`
 
 ```python
-import torch
-from transformers import AutoModelForTokenClassification, AutoTokenizer
+from transformers import pipeline
 
-model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id)
-model = AutoModelForTokenClassification.from_pretrained(
-    model_id,
+classifier = pipeline(
+    task="token-classification",
+    model="ArabicAhmed/blot-pii",
     trust_remote_code=True,
-    dtype=torch.bfloat16,
-    device_map="auto",
+)
+
+text = (
+    "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at "
+    "s.jenkins@gmail.com or +1-415-829-3301 regarding Acme Corp."
+)
+
+# Strict private PII (default, 8 classes — leaves Acme Corp. untouched)
+classifier(text)
+
+# Broad GDPR policy (14 classes — also tags Patient and Acme Corp.)
+classifier(text, policy="broad_gdpr")
+```
+
+> **Note:** Pass the model repo ID with `trust_remote_code=True` so `pipeline("token-classification")` loads Blot-PII's BIOES CRF decoder and character-level boundary trimmer automatically.
+
+### PyTorch (`model.predict` & `model.redact`)
+
+For direct span extraction, one-line redaction, or runtime operating points (`high_precision` / `high_recall`), load the model directly (add `.to("cuda")` for GPU):
+
+```python
+from transformers import AutoModelForTokenClassification
+
+model = AutoModelForTokenClassification.from_pretrained(
+    "ArabicAhmed/blot-pii",
+    trust_remote_code=True,
 )
 
 text = (
@@ -46,12 +66,12 @@ text = (
 )
 
 # 1. Strict private PII (8 classes — leaves Acme Corp. untouched)
-spans = model.predict(text, tokenizer, policy="strict_private")
-redacted = model.redact(text, tokenizer, policy="strict_private")
+spans = model.predict(text)
+redacted = model.redact(text)
 print(redacted["text"])
 
 # 2. Broad GDPR policy (14 classes — also tags Patient and Acme Corp.)
-broad_spans = model.predict(text, tokenizer, policy="broad_gdpr")
+broad_spans = model.predict(text, policy="broad_gdpr")
 ```
 
 <details>
@@ -83,28 +103,6 @@ Patient [PRIVATE_PERSON] (DOB: [PRIVATE_DATE]) can be reached at [PRIVATE_EMAIL]
 On public-entity text (`"Barack Obama met with executives from Google in Paris on July 14, 2015."`), `strict_private` returns `[]` while `broad_gdpr` tags `Barack Obama`, `executives`, `Google`, `Paris`, and `July 14, 2015`.
 
 </details>
-
-### Transformers `pipeline` API
-
-> **Note:** With `trust_remote_code=True`, `pipeline("token-classification")` uses Blot-PII's BIOES CRF decoder and character-level boundary trimming automatically. Pass `policy="broad_gdpr"` to include broad entity types.
-
-```python
-from transformers import pipeline
-
-classifier = pipeline(
-    task="token-classification",
-    model="ArabicAhmed/blot-pii",
-    trust_remote_code=True,
-    aggregation_strategy="simple",
-)
-classifier("Patient Sarah Jenkins can be reached at s.jenkins@gmail.com regarding Acme Corp.")
-
-# Switch to broad GDPR policy at runtime
-classifier(
-    "Patient Sarah Jenkins can be reached at s.jenkins@gmail.com regarding Acme Corp.",
-    policy="broad_gdpr",
-)
-```
 
 ### Command-Line Interface & Local Package
 
@@ -157,6 +155,10 @@ Pre-exported ONNX checkpoints are included under `onnx/`, paired with `crf_param
 
 #### Python (`onnxruntime`)
 
+```bash
+pip install onnxruntime numpy huggingface_hub transformers
+```
+
 ```python
 import numpy as np
 import onnxruntime as ort
@@ -164,7 +166,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoConfig, AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id)
+tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
 config = AutoConfig.from_pretrained(model_id, trust_remote_code=True)
 
 onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx")

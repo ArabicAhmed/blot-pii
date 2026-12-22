@@ -2,17 +2,16 @@
 
 import json
 import torch
-from transformers import AutoModelForTokenClassification, AutoTokenizer
+from transformers import AutoModelForTokenClassification
 
 MODEL_ID = "ArabicAhmed/blot-pii"
 
-tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
+device = "cuda" if torch.cuda.is_available() else "cpu"
 model = AutoModelForTokenClassification.from_pretrained(
     MODEL_ID,
     trust_remote_code=True,
     dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
-    device_map="auto" if torch.cuda.is_available() else None,
-)
+).to(device)
 
 text = (
     "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at "
@@ -20,16 +19,16 @@ text = (
 )
 
 print("=== Strict Private Policy (8 classes) ===")
-strict_result = model.redact(text, tokenizer, policy="strict_private")
+strict_result = model.redact(text, policy="strict_private")
 print(strict_result["text"])
 print(json.dumps(strict_result["spans"], indent=2))
 
 print("\n=== Broad GDPR Policy (14 classes) ===")
-broad_result = model.redact(text, tokenizer, policy="broad_gdpr")
+broad_result = model.redact(text, policy="broad_gdpr")
 print(broad_result["text"])
 print(json.dumps(broad_result["spans"], indent=2))
 
 decoy = "Barack Obama met with executives from Google in Paris on July 14, 2015."
 print("\n=== Public Entity Contrast ===")
-print("strict_private:", model.predict(decoy, tokenizer, policy="strict_private"))
-print("broad_gdpr    :", [s["text"] for s in model.predict(decoy, tokenizer, policy="broad_gdpr")])
+print("strict_private:", model.predict(decoy, policy="strict_private"))
+print("broad_gdpr    :", [s["text"] for s in model.predict(decoy, policy="broad_gdpr")])
