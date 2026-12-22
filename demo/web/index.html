@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blot-PII — #1 Open-Weight Multilingual PII &amp; Secret Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/ort.all.min.js"></script>
+  <style>
+    :root {
+      --bg: #FAF8F4;
+      --surface: #F3EFE7;
+      --card: #FFFFFF;
+      --border: #E5DFD3;
+      --border-strong: #D4CCBC;
+      --ink: #1B1A17;
+      --muted: #5F5B52;
+      --subtle: #8A8478;
+      --sage: #DCE5D4;
+      --sage-soft: #EEF3E9;
+      --sage-border: #B8C9AB;
+      --accent: #274C2E;
+      --accent-hover: #1E3B23;
+      --warn-bg: #FEF6E6;
+      --warn-border: #F2D18F;
+      --warn-fg: #855208;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(27, 26, 23, 0.05), 0 8px 24px rgba(27, 26, 23, 0.03);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }
+
+    /* Header */
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-sub {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14.5px;
+      max-width: 720px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+    }
+
+    .pill-sage {
+      background: var(--sage);
+      border-color: var(--sage-border);
+      color: var(--accent);
+    }
+
+    .hero-links {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .link-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface);
+    }
+
+    /* Engine Status Bar */
+    .engine-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .engine-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #D97706;
+      flex-shrink: 0;
+    }
+    .status-dot.ready { background: #16A34A; }
+    .status-dot.error { background: #DC2626; }
+    .status-dot.loading {
+      background: #2563EB;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .engine-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface);
+      overflow: hidden;
+      margin-top: 10px;
+      display: none;
+    }
+    .progress-track.active { display: block; }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.18s ease;
+    }
+
+    /* Private Preview Auth Banner */
+    .auth-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-fg);
+      font-size: 13px;
+    }
+    .auth-box.visible { display: block; }
+    .auth-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .auth-row input {
+      flex: 1;
+      min-width: 240px;
+      padding: 7px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--warn-border);
+      background: #fff;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.5px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Playground Grid */
+    .play-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .play-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 155px;
+      resize: vertical;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: #FFFEFC;
+      font-family: inherit;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--accent); }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    @media (max-width: 560px) {
+      .controls-grid { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+    }
+
+    select {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: var(--surface); }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    /* Example Chips */
+    .examples-wrap {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .examples-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .ex-chip {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .ex-chip:hover {
+      border-color: var(--sage-border);
+      background: var(--sage-soft);
+    }
+
+    /* Output Visuals */
+    .metrics-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .metrics-bar strong { color: var(--ink); }
+    .metrics-bar code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      background: rgba(27, 26, 23, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .highlight-canvas {
+      min-height: 112px;
+      padding: 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #FFFEFC;
+      font-size: 14.5px;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 14px;
+    }
+
+    .ent-mark {
+      display: inline;
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      font-weight: 500;
+    }
+    .ent-tag {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 1px 4px;
+      margin-left: 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.72);
+      vertical-align: 1px;
+    }
+
+    .redacted-box {
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.8px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--surface);
+    }
+    td.mono {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.2px;
+    }
+    .empty-state {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 2px;
+    }
+
+    /* Benchmarks Tab */
+    .bench-img-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .bench-img-wrap img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .bench-table-wrap {
+      overflow-x: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .bench-table th, .bench-table td {
+      padding: 12px 14px;
+      vertical-align: top;
+    }
+    .bench-table .col-blot {
+      background: var(--sage-soft);
+      border-left: 2px solid var(--sage-border);
+      border-right: 2px solid var(--sage-border);
+    }
+    .bench-table th.col-blot {
+      background: var(--sage);
+      color: var(--accent);
+    }
+    .score-win {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 14.5px;
+    }
+    .score-sub {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .callout {
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: var(--sage-soft);
+      border: 1px solid var(--sage-border);
+      color: var(--ink);
+      font-size: 13.8px;
+      margin-bottom: 16px;
+    }
+
+    details.honest-gaps {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      font-size: 13.5px;
+    }
+    details.honest-gaps summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Code Tab */
+    .code-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    pre.code-block {
+      margin: 0;
+      padding: 16px;
+      border-radius: 10px;
+      background: #1B1A17;
+      color: #F4F1EA;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.8px;
+      line-height: 1.58;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero -->
+    <header class="hero">
+      <div>
+        <div class="hero-title-row">
+          <div class="brand-icon">B</div>
+          <h1>Blot-PII</h1>
+          <span class="pill pill-sage">607M · Apache 2.0</span>
+          <span class="pill">100% In-Browser · Zero Server Upload</span>
+        </div>
+        <p class="hero-sub">
+          Open-weight multilingual PII and secret detection with switchable Strict Private and Broad GDPR policies. Runs locally on your device via WebGPU or CPU WASM.
+        </p>
+      </div>
+      <div class="hero-links">
+        <a class="link-btn" href="https://huggingface.co/ArabicAhmed/blot-pii" target="_blank" rel="noopener">Model Card &amp; Weights ↗</a>
+      </div>
+    </header>
+
+    <!-- Model Runtime Status & Loader -->
+    <section class="engine-bar">
+      <div class="engine-top">
+        <div class="status-group">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="statusText">Initializing browser runtime...</span>
+        </div>
+        <div class="engine-controls">
+          <select id="runtimeSelect" style="width:auto; padding:6px 10px; font-size:12.5px;" title="ONNX Runtime Web Backend">
+            <option value="auto">Auto (WebGPU Q4F16 → CPU WASM Q4)</option>
+            <option value="webgpu">WebGPU · Q4F16 (544 MiB)</option>
+            <option value="wasm">CPU WASM · Q4 (377 MiB)</option>
+          </select>
+          <button id="reloadModelBtn" class="btn-secondary" type="button">Load / Switch Runtime</button>
+          <button id="clearCacheBtn" class="btn-secondary" type="button" title="Clear browser Cache API weights">Clear Cache</button>
+        </div>
+      </div>
+      <div id="progressTrack" class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+
+      <!-- Private Preview Auth Prompt (only shown while model repo is private and unauthorized) -->
+      <div id="authBox" class="auth-box">
+        <strong>Private Preview Repo:</strong> <code>ArabicAhmed/blot-pii</code> is currently private on Hugging Face. Enter a Hugging Face <strong>read token</strong> to download the ONNX weights directly into your browser (kept only in this tab's memory/sessionStorage; once flipped public, visitors need no token).
+        <div class="auth-row">
+          <input id="hfTokenInput" type="password" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+          <button id="connectTokenBtn" class="btn-primary" type="button" style="padding:7px 14px; font-size:13px;">Connect &amp; Load Model</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="playground" type="button">Live Redaction Playground</button>
+      <button class="tab-btn" data-tab="benchmarks" type="button">Benchmarks</button>
+      <button class="tab-btn" data-tab="quickstart" type="button">Quickstart Code</button>
+    </nav>
+
+    <!-- TAB 1: Playground -->
+    <section id="tab-playground" class="tab-panel active">
+      <div class="play-grid">
+        <!-- Left: Input & Controls -->
+        <div class="card">
+          <div class="card-label">
+            <span>Input Text</span>
+            <span style="font-weight:500; text-transform:none; letter-spacing:0;">Ctrl + Enter to run</span>
+          </div>
+          <textarea id="inputText" spellcheck="false">Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com or +1-415-829-3301, 742 Market Street, Apt 4B. Billing account #4532-8910-2231-4455 at Mercy General Hospital.</textarea>
+
+          <div class="controls-grid">
+            <div class="field">
+              <label for="policySelect">Detection Policy</label>
+              <select id="policySelect">
+                <option value="strict_private">Strict Private (8 classes)</option>
+                <option value="broad_gdpr">Broad GDPR (14 classes)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="opSelect">Operating Point</label>
+              <select id="opSelect">
+                <option value="default">default (balanced)</option>
+                <option value="high_precision">high_precision (fewer false alarms)</option>
+                <option value="high_recall">high_recall (higher recall)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="maskSelect">Redaction Mask Style</label>
+              <select id="maskSelect">
+                <option value="[LABEL]">[PRIVATE_PERSON]</option>
+                <option value="███">██████████</option>
+                <option value="<LABEL>">&lt;PRIVATE_PERSON&gt;</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="threshRange">Confidence Threshold: <span id="threshVal">0.00</span></label>
+              <input id="threshRange" type="range" min="0" max="0.95" step="0.05" value="0" />
+            </div>
+          </div>
+
+          <div class="action-row">
+            <span style="font-size:12px; color:var(--muted);">Exact BIOES CRF + 16-bin boundary trimming</span>
+            <button id="runBtn" class="btn-primary" type="button" disabled>Detect &amp; Redact</button>
+          </div>
+
+          <div class="examples-wrap">
+            <div class="card-label" style="margin-bottom:8px;"><span>Curated Scenarios (Click to Test)</span></div>
+            <div class="examples-grid" id="examplesGrid"></div>
+          </div>
+        </div>
+
+        <!-- Right: Output Visuals -->
+        <div class="card">
+          <div id="metricsBar" class="metrics-bar">
+            <span>Waiting for ONNX model to finish loading...</span>
+          </div>
+
+          <div class="card-label"><span>Detected Entities (Inline Highlight)</span></div>
+          <div id="highlightCanvas" class="highlight-canvas"></div>
+
+          <div class="card-label">
+            <span>Redacted Text</span>
+            <button id="copyRedactedBtn" class="btn-secondary" type="button" style="padding:4px 9px; font-size:11.5px;">Copy</button>
+          </div>
+          <div id="redactedBox" class="redacted-box"></div>
+
+          <div class="card-label">
+            <span>Structured Span Output</span>
+            <button id="copyJsonBtn" class="btn-secondary" type="button" style="padding:4px 9px; font-size:11.5px;">Copy JSON</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Entity</th>
+                  <th>Span Text</th>
+                  <th>Chars</th>
+                  <th>Confidence</th>
+                </tr>
+              </thead>
+              <tbody id="spansTableBody">
+                <tr><td colspan="4" class="empty-state">No spans decoded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Benchmarks -->
+    <section id="tab-benchmarks" class="tab-panel">
+      <div class="bench-img-wrap">
+        <img src="./assets/benchmarks.png" alt="Blot-PII benchmark comparison across 8 public PII benchmarks" />
+      </div>
+
+      <div class="callout">
+        <strong>Policy matching &amp; evaluation setup:</strong> All scores use pure neural inference with default thresholds and no regex post-filters. Because benchmarks define PII differently, Blot-PII uses <code>broad_gdpr</code> on PIIMB and ScienceSoft PIIBench (which annotate organizations, locations, and public entities) and <code>strict_private</code> on the remaining benchmarks. Each deployment chooses one policy at runtime.
+      </div>
+
+      <div class="bench-table-wrap">
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>Benchmark</th>
+              <th class="col-blot">Blot-PII</th>
+              <th>OpenAI Privacy Filter</th>
+              <th>Perplexity PII-Tracer</th>
+              <th>OpenMed</th>
+              <th>Fastino GLiNER2</th>
+              <th>NVIDIA GLiNER-PII</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>PIIMB</strong><span class="score-sub">Multilingual PII masking · Avg F2 ↑</span></td>
+              <td class="col-blot"><span class="score-win">84.2%</span><span class="score-sub">Broad policy</span></td>
+              <td>66.2%</td>
+              <td>–</td>
+              <td>83.6%<span class="score-sub">v2</span></td>
+              <td>80.0%</td>
+              <td>79.9%</td>
+            </tr>
+            <tr>
+              <td><strong>PII-Zero</strong><span class="score-sub">Public-entity false alarms · FAR ↓</span></td>
+              <td class="col-blot"><span class="score-win">45.0%</span></td>
+              <td>77.6%</td>
+              <td>92.0%</td>
+              <td>98.1%<span class="score-sub">v2</span></td>
+              <td>94.2%</td>
+              <td>96.1%</td>
+            </tr>
+            <tr>
+              <td><strong>ScienceSoft PIIBench</strong><span class="score-sub">Structured &amp; enterprise · Avg F1 ↑</span></td>
+              <td class="col-blot"><span class="score-win">86.7%</span><span class="score-sub">Broad policy</span></td>
+              <td>51.8%</td>
+              <td>–</td>
+              <td>66.0%<span class="score-sub">Large</span></td>
+              <td>–</td>
+              <td>75.3%</td>
+            </tr>
+            <tr>
+              <td><strong>RedactionBench</strong><span class="score-sub">Long enterprise documents · R-Score ↑</span></td>
+              <td class="col-blot"><span class="score-win">61.0%</span></td>
+              <td>53.3%</td>
+              <td>60.1%</td>
+              <td>38.1%<span class="score-sub">Large</span></td>
+              <td>44.5%</td>
+              <td>33.9%</td>
+            </tr>
+            <tr>
+              <td><strong>SPY</strong><span class="score-sub">Legal &amp; medical NER · Exact Span F1 ↑</span></td>
+              <td class="col-blot"><span class="score-win">63.8%</span></td>
+              <td>38.0%</td>
+              <td>–</td>
+              <td>–</td>
+              <td>47.7%</td>
+              <td>40.0%</td>
+            </tr>
+            <tr>
+              <td><strong>PIIBench-ZH</strong><span class="score-sub">Chinese formal &amp; chat · Exact Span F1 ↑</span></td>
+              <td class="col-blot"><span class="score-win">94.5%</span></td>
+              <td>56.2%</td>
+              <td>–</td>
+              <td>–</td>
+              <td>46.1%</td>
+              <td>18.6%</td>
+            </tr>
+            <tr>
+              <td><strong>ai4privacy-300k</strong><span class="score-sub">Multilingual synthetic PII · Token F1 ↑</span></td>
+              <td class="col-blot">90.2%</td>
+              <td><strong>96.0%</strong></td>
+              <td>–</td>
+              <td>–</td>
+              <td>–</td>
+              <td>–</td>
+            </tr>
+            <tr>
+              <td><strong>CredData</strong><span class="score-sub">Codebase secrets · Span F1 ↑</span></td>
+              <td class="col-blot">38.3%</td>
+              <td><strong>52.9%</strong></td>
+              <td>–</td>
+              <td>–</td>
+              <td>–</td>
+              <td>–</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="font-size:13.5px; color:var(--muted);">
+        <div class="card-label" style="margin-bottom:8px;"><span>Evaluation Notes</span></div>
+        <ul style="margin:6px 0 0; padding-left:20px; line-height:1.65;">
+          <li><strong>Why two policies appear above:</strong> PIIMB and ScienceSoft PIIBench annotate organizations, locations, and public figures, so <code>broad_gdpr</code> matches their schema (<code>strict_private</code> scores 68.9% and 49.8% there because it skips public entities). Conversely, PII-Zero tests false alarms on public entities, so <code>strict_private</code> matches that task (<code>broad_gdpr</code> scores 84.2% because it tags public figures by design).</li>
+          <li><strong>Operating points:</strong> Using <code>broad_high_recall</code> reaches 85.3% on PIIMB; using <code>high_precision</code> lowers PII-Zero false alarms to 33.0% (29.3% at a 0.5 confidence threshold).</li>
+          <li><strong>Known trade-offs:</strong> Recall is lower on unprefixed codebase secrets (CredData 38.3% span F1) and raw terminal logs/code segments in RedactionBench, where dedicated secret scanners or larger general-purpose LLMs are better suited. On zero-shot <code>ai4privacy-300k</code>, Blot-PII scores 90.2% token F1.</li>
+          <li><strong>Additional benchmarks &amp; data hygiene:</strong> PII-Scope 85.5%, Kaggle Educational PII 88.8% F5 (zero-shot), PII-TRACE public subset 89.8% Char F1, and held-out Nemotron-PII 95.1%. PII-Zero, RedactionBench, SPY, PIIBench-ZH, ai4privacy-300k, and CredData are out-of-distribution; PIIMB and ScienceSoft PIIBench include families with separate training splits and were audited for zero exact or near-duplicate overlap.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- TAB 3: Quickstart Code -->
+    <section id="tab-quickstart" class="tab-panel">
+      <div class="card">
+        <div class="code-tabs">
+          <button class="btn-secondary code-tab-btn" data-lang="pytorch" type="button" style="background:var(--sage); border-color:var(--sage-border);">PyTorch (Transformers)</button>
+          <button class="btn-secondary code-tab-btn" data-lang="onnx_py" type="button">ONNX Runtime (Python CPU)</button>
+          <button class="btn-secondary code-tab-btn" data-lang="webgpu" type="button">Browser / WebGPU (JS)</button>
+          <button id="copyCodeBtn" class="btn-secondary" type="button" style="margin-left:auto;">Copy Snippet</button>
+        </div>
+        <pre id="codeBlock" class="code-block"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import {
+      BlotBrowserEngine,
+      ENTITY_META,
+      MODEL_REPO_ID,
+      redactText,
+    } from "./blot_engine.js";
+
+    const EXAMPLES = [
+      {
+        title: "Clinical Patient Note (Strict)",
+        policy: "strict_private",
+        op: "default",
+        text: "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com or +1-415-829-3301, 742 Market Street, Apt 4B. Billing account #4532-8910-2231-4455 at Mercy General Hospital.",
+      },
+      {
+        title: "Public Decoy (Strict → 0 FPs)",
+        policy: "strict_private",
+        op: "default",
+        text: "Barack Obama met with executives from Google and Microsoft in Paris on July 14, 2015 to discuss open standards.",
+      },
+      {
+        title: "Public Decoy (Broad → 6 Spans)",
+        policy: "broad_gdpr",
+        op: "default",
+        text: "Barack Obama met with executives from Google and Microsoft in Paris on July 14, 2015 to discuss open standards.",
+      },
+      {
+        title: "API & Cloud Secrets",
+        policy: "strict_private",
+        op: "default",
+        text: "# Deployment config — Owner: David Miller (dmiller@northstar.io)\nexport GITHUB_TOKEN=ghp_" + "9xK2mP7qL4vR8nW1zT6yB3cD5fH0jK2mN4pQ\nexport STRIPE_LIVE_KEY=sk_live_" + "51N9xK2mP7qL4vR8nW1zT6yB3c",
+      },
+      {
+        title: "Multilingual (Chinese + Arabic)",
+        policy: "strict_private",
+        op: "default",
+        text: "联系人张伟，手机13812345678，住址北京市朝阳区建国路88号。\nالاسم: أحمد محمد، البريد الإلكتروني: ahmed.h@gmail.com",
+      },
+      {
+        title: "RFC-2606 Placeholder (0 FPs)",
+        policy: "strict_private",
+        op: "default",
+        text: "My name is Alice Smith and my email is alice.smith@example.org (test phone: 555-0199).",
+      },
+    ];
+
+    const CODE_SNIPPETS = {
+      pytorch: `import torch
+from transformers import AutoModelForTokenClassification, AutoTokenizer
+
+model_id = "ArabicAhmed/blot-pii"
+tokenizer = AutoTokenizer.from_pretrained(model_id)
+model = AutoModelForTokenClassification.from_pretrained(
+    model_id,
+    trust_remote_code=True,
+    dtype=torch.bfloat16,
+    device_map="auto",
+)
+
+text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
+spans = model.predict(text, tokenizer=tokenizer, policy="strict_private")
+print(spans)
+print(model.redact(text, tokenizer=tokenizer, policy="strict_private")["text"])`,
+
+      onnx_py: `import numpy as np, onnxruntime as ort
+from huggingface_hub import hf_hub_download
+from tokenizers import Tokenizer
+
+repo = "ArabicAhmed/blot-pii"
+onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", local_dir="./blot_onnx")
+hf_hub_download(repo, "onnx/model_q4.onnx_data", local_dir="./blot_onnx")
+tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json", local_dir="./blot_onnx"))
+
+sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
+enc = tok.encode("Contact Sarah Jenkins at s.jenkins@gmail.com", add_special_tokens=False)
+ids = np.array([enc.ids], dtype=np.int64)
+logits, lead_trim, trail_trim, broad_logits, b_lead, b_trail = sess.run(
+    None, {"input_ids": ids, "attention_mask": np.ones_like(ids)}
+)
+print("Strict emissions:", logits.shape, "Broad emissions:", broad_logits.shape)`,
+
+      webgpu: `import * as ort from "onnxruntime-web/webgpu";
+import { BlotBrowserEngine, redactText } from "./blot_engine.js";
+
+const engine = new BlotBrowserEngine();
+await engine.load({
+  ort,
+  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/main",
+  mode: "auto", // WebGPU Q4F16 (544 MiB) -> automatic CPU WASM Q4 (377 MiB) fallback
+});
+
+const text = "Patient Sarah Jenkins (DOB: 1984-09-21) at s.jenkins@gmail.com.";
+const { spans, elapsedMs } = await engine.predict(text, {
+  ort,
+  policy: "strict_private",
+  operatingPoint: "default",
+});
+console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const engine = new BlotBrowserEngine();
+    let lastSpans = [];
+    let activeCodeLang = "pytorch";
+
+    // Check optional local testing override (?local=/model)
+    const params = new URLSearchParams(window.location.search);
+    const BASE_URL = params.get("local")
+      ? params.get("local").replace(/\/$/, "")
+      : `https://huggingface.co/${MODEL_REPO_ID}/resolve/main`;
+
+    let savedToken = "";
+    try { savedToken = sessionStorage.getItem("blot_hf_token") || ""; } catch {}
+
+    function setStatus(state, text, pct = null) {
+      const dot = $("statusDot");
+      dot.className = "status-dot" + (state ? ` ${state}` : "");
+      $("statusText").textContent = text;
+      const track = $("progressTrack");
+      const fill = $("progressFill");
+      if (pct !== null && pct < 100) {
+        track.classList.add("active");
+        fill.style.width = `${pct}%`;
+      } else {
+        track.classList.remove("active");
+        fill.style.width = "100%";
+      }
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderHighlighted(rawText, spans) {
+      const ordered = spans.slice().sort((a, b) => a.start - b.start || a.end - b.end);
+      let html = "";
+      let cursor = 0;
+      for (const sp of ordered) {
+        if (sp.start < cursor) continue;
+        html += escapeHtml(rawText.slice(cursor, sp.start));
+        const meta = ENTITY_META[sp.label] || { bg: "#E5E7EB", fg: "#111827", border: "#9CA3AF" };
+        const tip = `${sp.label} · ${(sp.score * 100).toFixed(1)}% · [${sp.start}:${sp.end}]`;
+        html += `<mark class="ent-mark" style="background:${meta.bg}; color:${meta.fg}; border-color:${meta.border};" title="${escapeHtml(tip)}">${escapeHtml(rawText.slice(sp.start, sp.end))}<span class="ent-tag">${escapeHtml(sp.label)}</span></mark>`;
+        cursor = sp.end;
+      }
+      html += escapeHtml(rawText.slice(cursor));
+      return html || '<span class="empty-state">Enter text above to detect PII &amp; secrets.</span>';
+    }
+
+    function renderTable(spans) {
+      const tbody = $("spansTableBody");
+      if (!spans.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">0 entities detected — clean / decoy-safe text.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = spans.map((sp) => {
+        const meta = ENTITY_META[sp.label] || { bg: "#E5E7EB", fg: "#111827", border: "#CBD5E1" };
+        return `<tr>
+          <td><span class="ent-mark" style="background:${meta.bg}; color:${meta.fg}; border-color:${meta.border}; font-size:12px;">${escapeHtml(sp.label)}</span></td>
+          <td class="mono">${escapeHtml(sp.text)}</td>
+          <td class="mono">${sp.start}:${sp.end}</td>
+          <td class="mono">${(sp.score * 100).toFixed(1)}%</td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function runInference() {
+      if (!engine.session) return;
+      const rawText = $("inputText").value;
+      const policy = $("policySelect").value;
+      const operatingPoint = $("opSelect").value;
+      const confidenceThreshold = parseFloat($("threshRange").value) || 0;
+      const maskStyle = $("maskSelect").value;
+
+      $("runBtn").disabled = true;
+      $("runBtn").textContent = "Running...";
+      try {
+        const { spans, elapsedMs, nTok } = await engine.predict(rawText, {
+          ort: window.ort,
+          policy,
+          operatingPoint,
+          confidenceThreshold,
+        });
+        lastSpans = spans;
+        const tokPerSec = elapsedMs > 0 ? Math.round((nTok * 1000) / elapsedMs) : 0;
+        $("metricsBar").innerHTML =
+          `<strong>${spans.length} span${spans.length === 1 ? "" : "s"} detected</strong>` +
+          ` · <code>${elapsedMs.toFixed(0)} ms</code> (${nTok} tokens · ${tokPerSec} tok/s)` +
+          ` · Runtime: <code>${escapeHtml(engine.runtimeLabel)}</code>` +
+          ` · Policy: <code>${escapeHtml(policy)}</code> (<code>${escapeHtml(operatingPoint)}</code>)`;
+        $("highlightCanvas").innerHTML = renderHighlighted(rawText, spans);
+        $("redactedBox").textContent = redactText(rawText, spans, maskStyle);
+        renderTable(spans);
+      } catch (err) {
+        $("metricsBar").innerHTML = `<strong style="color:#B91C1C;">Inference Error:</strong> ${escapeHtml(err.message || String(err))}`;
+      } finally {
+        $("runBtn").disabled = false;
+        $("runBtn").textContent = "Detect & Redact";
+      }
+    }
+
+    async function loadModel(tokenOverride = null) {
+      const mode = $("runtimeSelect").value;
+      const tok = tokenOverride !== null ? tokenOverride : savedToken;
+      $("runBtn").disabled = true;
+      $("authBox").classList.remove("visible");
+
+      if (window.ort && window.ort.env && window.ort.env.wasm) {
+        window.ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/";
+        window.ort.env.wasm.numThreads = self.crossOriginIsolated
+          ? Math.min(navigator.hardwareConcurrency || 4, 4)
+          : 1;
+      }
+
+      try {
+        await engine.load({
+          ort: window.ort,
+          baseUrl: BASE_URL,
+          token: tok || null,
+          mode,
+          onStatus: ({ phase, message, pct }) => {
+            setStatus(phase === "ready" ? "ready" : "loading", message, pct);
+          },
+        });
+        $("runBtn").disabled = false;
+        await runInference();
+      } catch (err) {
+        if (err && err.authRequired) {
+          setStatus("error", "Private model repo — enter HF read token below to preview");
+          $("authBox").classList.add("visible");
+          $("metricsBar").innerHTML = `<span>Model repo <code>${MODEL_REPO_ID}</code> is currently private. Connect a Hugging Face read token above to load the ONNX weights locally in your browser.</span>`;
+        } else {
+          setStatus("error", `Failed to load model: ${err.message || err}`);
+          $("metricsBar").innerHTML = `<strong style="color:#B91C1C;">Load Error:</strong> ${escapeHtml(err.message || String(err))}`;
+        }
+      }
+    }
+
+    // Wire up tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // Wire up curated examples
+    const exGrid = $("examplesGrid");
+    EXAMPLES.forEach((ex) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "ex-chip";
+      chip.textContent = ex.title;
+      chip.addEventListener("click", () => {
+        $("inputText").value = ex.text;
+        $("policySelect").value = ex.policy;
+        $("opSelect").value = ex.op;
+        $("threshRange").value = "0";
+        $("threshVal").textContent = "0.00";
+        runInference();
+      });
+      exGrid.appendChild(chip);
+    });
+
+    // Wire up controls
+    $("runBtn").addEventListener("click", runInference);
+    $("inputText").addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runInference();
+      }
+    });
+    $("threshRange").addEventListener("input", (e) => {
+      $("threshVal").textContent = parseFloat(e.target.value).toFixed(2);
+    });
+    $("policySelect").addEventListener("change", runInference);
+    $("opSelect").addEventListener("change", runInference);
+    $("maskSelect").addEventListener("change", () => {
+      $("redactedBox").textContent = redactText($("inputText").value, lastSpans, $("maskSelect").value);
+    });
+    $("threshRange").addEventListener("change", runInference);
+
+    $("reloadModelBtn").addEventListener("click", () => loadModel());
+    $("clearCacheBtn").addEventListener("click", async () => {
+      if (typeof caches !== "undefined") {
+        await caches.delete("blot-pii-onnx-v1");
+        setStatus("ready", `Browser cache cleared · ${engine.runtimeLabel || "reload to re-fetch"}`);
+      }
+    });
+    $("connectTokenBtn").addEventListener("click", () => {
+      const val = $("hfTokenInput").value.trim();
+      if (!val) return;
+      savedToken = val;
+      try { sessionStorage.setItem("blot_hf_token", val); } catch {}
+      loadModel(val);
+    });
+
+    $("copyRedactedBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("redactedBox").textContent || "");
+      $("copyRedactedBtn").textContent = "Copied!";
+      setTimeout(() => { $("copyRedactedBtn").textContent = "Copy"; }, 1200);
+    });
+    $("copyJsonBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(JSON.stringify(lastSpans, null, 2));
+      $("copyJsonBtn").textContent = "Copied!";
+      setTimeout(() => { $("copyJsonBtn").textContent = "Copy JSON"; }, 1200);
+    });
+
+    // Code tab switcher
+    function setCodeLang(lang) {
+      activeCodeLang = lang;
+      $("codeBlock").textContent = CODE_SNIPPETS[lang];
+      document.querySelectorAll(".code-tab-btn").forEach((b) => {
+        const active = b.dataset.lang === lang;
+        b.style.background = active ? "var(--sage)" : "var(--card)";
+        b.style.borderColor = active ? "var(--sage-border)" : "var(--border-strong)";
+      });
+    }
+    document.querySelectorAll(".code-tab-btn").forEach((b) => {
+      b.addEventListener("click", () => setCodeLang(b.dataset.lang));
+    });
+    $("copyCodeBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(CODE_SNIPPETS[activeCodeLang]);
+      $("copyCodeBtn").textContent = "Copied!";
+      setTimeout(() => { $("copyCodeBtn").textContent = "Copy Snippet"; }, 1200);
+    });
+    setCodeLang("pytorch");
+
+    // Start loading immediately
+    loadModel();
+  </script>
+</body>
+</html>

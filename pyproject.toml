@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blot-pii"
+version = "1.0.0"
+description = "Blot-PII: Dual-policy 607M multilingual PII and secret detection model with PyTorch, ONNX, and WebGPU support"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26.0",
+    "huggingface_hub>=0.23.0",
+    "tokenizers>=0.20.0",
+]
+
+[project.optional-dependencies]
+torch = [
+    "torch>=2.3.0",
+    "safetensors>=0.4.3",
+    "transformers>=4.51.0",
+]
+onnx = [
+    "onnxruntime>=1.19.0",
+]
+export = [
+    "torch>=2.3.0",
+    "transformers>=4.51.0",
+    "onnx>=1.16.0",
+    "onnxruntime>=1.19.0",
+    "ml-dtypes>=0.4.0",
+]
+demo = [
+    "gradio>=5.0.0",
+    "onnxruntime>=1.19.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+blot-pii = "blot_pii.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["blot_pii*"]

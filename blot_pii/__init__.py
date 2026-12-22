@@ -1,0 +1,31 @@
+"""Blot-PII: Dual-policy multilingual PII and secret detection."""
+
+from __future__ import annotations
+
+from .configuration_blot import (
+    BROAD_ENTITY_TYPES,
+    STRICT_ENTITY_TYPES,
+    BlotPIIConfig,
+    build_bioes_label_maps,
+)
+from .onnx_runtime import BlotONNXPredictor, redact_spans
+
+__version__ = "1.0.0"
+
+__all__ = [
+    "BROAD_ENTITY_TYPES",
+    "STRICT_ENTITY_TYPES",
+    "BlotPIIConfig",
+    "BlotPIIForTokenClassification",
+    "BlotONNXPredictor",
+    "build_bioes_label_maps",
+    "redact_spans",
+]
+
+
+def __getattr__(name: str):
+    if name == "BlotPIIForTokenClassification":
+        from .modeling_blot import BlotPIIForTokenClassification
+
+        return BlotPIIForTokenClassification
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -1,0 +1,26 @@
+# Model weights and ONNX binaries (hosted on Hugging Face Hub)
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.onnx_data
+*.onnx.data
+*.npz
+*.gguf
+
+# Python caches, environments, and build outputs
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.env
+.env.*
+.DS_Store

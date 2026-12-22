@@ -1,0 +1,76 @@
+{
+  "confidence_mode": "length_damped_exact",
+  "operating_points": {
+    "default": {
+      "transition_bias_background_stay": 0.0,
+      "transition_bias_background_to_start": 0.0,
+      "transition_bias_end_to_background": 0.0,
+      "transition_bias_end_to_start": 0.0,
+      "transition_bias_inside_to_continue": 0.0,
+      "transition_bias_inside_to_end": 0.0,
+      "tau_prob": 3.066535,
+      "platt_scale": 0.629543,
+      "platt_bias": 0.67899,
+      "o_bias": 0.0,
+      "class_biases": {}
+    },
+    "high_precision": {
+      "transition_bias_background_stay": 0.85,
+      "transition_bias_background_to_start": -0.7,
+      "transition_bias_end_to_background": 0.35,
+      "transition_bias_end_to_start": 0.0,
+      "transition_bias_inside_to_continue": 0.0,
+      "transition_bias_inside_to_end": 0.0,
+      "tau_prob": 3.066535,
+      "platt_scale": 0.629543,
+      "platt_bias": 0.67899,
+      "o_bias": 0.7,
+      "class_biases": {}
+    },
+    "high_recall": {
+      "transition_bias_background_stay": -0.6,
+      "transition_bias_background_to_start": 0.5,
+      "transition_bias_end_to_background": 0.0,
+      "transition_bias_end_to_start": 0.0,
+      "transition_bias_inside_to_continue": 0.3,
+      "transition_bias_inside_to_end": 0.0,
+      "tau_prob": 3.066535,
+      "platt_scale": 0.629543,
+      "platt_bias": 0.67899,
+      "o_bias": 0.0,
+      "class_biases": {}
+    },
+    "broad_default": {
+      "transition_bias_background_stay": 0.0,
+      "transition_bias_background_to_start": 0.0,
+      "transition_bias_end_to_background": 0.0,
+      "transition_bias_end_to_start": 0.0,
+      "transition_bias_inside_to_continue": 0.0,
+      "transition_bias_inside_to_end": 0.0,
+      "tau_prob": 2.713196,
+      "platt_scale": 0.601832,
+      "platt_bias": 0.473872,
+      "o_bias": 0.0,
+      "class_biases": {}
+    },
+    "broad_high_recall": {
+      "transition_bias_background_stay": 0.0,
+      "transition_bias_background_to_start": 0.0,
+      "transition_bias_end_to_background": 0.0,
+      "transition_bias_end_to_start": 0.0,
+      "transition_bias_inside_to_continue": 0.0,
+      "transition_bias_inside_to_end": 0.0,
+      "tau_prob": 2.713196,
+      "platt_scale": 0.601832,
+      "platt_bias": 0.473872,
+      "o_bias": -1.3,
+      "class_biases": {
+        "organization": 0.36,
+        "location": 0.06,
+        "quasi_id": 0.27,
+        "role_title": 0.18,
+        "public_person": 0.24
+      }
+    }
+  }
+}
