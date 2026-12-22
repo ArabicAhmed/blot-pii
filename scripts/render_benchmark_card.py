@@ -33,10 +33,10 @@ def render_benchmarks(out_path: Path) -> None:
         "Blot-PII\nStrict",
         "Blot-PII\nBroad",
         "OpenAI\nPrivacy Filter",
-        "Perplexity\nPII-Tracer",
         "OpenMed",
         "Fastino\nGLiNER2",
         "NVIDIA\nGLiNER-PII",
+        "Perplexity\nPII-Tracer",
     ]
 
     # Strict discipline: ONE clean number per cell; short note only when clarifying a model variant.
@@ -48,10 +48,10 @@ def render_benchmarks(out_path: Path) -> None:
                 ("68.9%", "", False),
                 ("84.2%", "", True),
                 ("66.2%", "", False),
-                ("–", "", False),
                 ("83.6%", "v2", False),
                 ("80.0%", "", False),
                 ("79.9%", "", False),
+                ("–", "", False),
             ],
         ),
         (
@@ -61,10 +61,10 @@ def render_benchmarks(out_path: Path) -> None:
                 ("45.0%", "", True),
                 ("84.2%", "", False),
                 ("77.6%", "", False),
-                ("92.0%", "", False),
                 ("98.1%", "v2", False),
                 ("94.2%", "", False),
                 ("96.1%", "", False),
+                ("92.0%", "", False),
             ],
         ),
         (
@@ -74,10 +74,10 @@ def render_benchmarks(out_path: Path) -> None:
                 ("49.7%", "", False),
                 ("79.1%", "", True),
                 ("51.1%", "", False),
-                ("–", "", False),
                 ("68.9%", "Small", False),
                 ("–", "", False),
                 ("75.3%", "", False),
+                ("–", "", False),
             ],
         ),
         (
@@ -87,10 +87,10 @@ def render_benchmarks(out_path: Path) -> None:
                 ("61.0%", "", True),
                 ("40.7%", "", False),
                 ("53.3%", "", False),
-                ("60.1%", "", False),
                 ("38.1%", "Large", False),
                 ("44.5%", "", False),
                 ("33.9%", "", False),
+                ("60.1%", "", False),
             ],
         ),
         (
@@ -197,7 +197,7 @@ def render_benchmarks(out_path: Path) -> None:
     table_bottom = table_top - header_h - len(rows) * row_h
 
     # Balanced column proportions
-    col_widths = [3.35, 1.48, 1.48, 1.62, 1.54, 1.42, 1.48, 1.48]
+    col_widths = [3.35, 1.48, 1.48, 1.62, 1.42, 1.48, 1.48, 1.54]
     scale = table_w / sum(col_widths)
     col_widths = [w * scale for w in col_widths]
     col_x = [left_x]

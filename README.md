@@ -273,12 +273,12 @@ All scores below use default unthresholded decoding with no regex rules or check
 
 ![Blot-PII Benchmark Comparison](assets/benchmarks.png)
 
-| Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | Perplexity PII-Tracer | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII |
+| Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | – | 83.6% | 80.0% | 79.9% |
-| **PII-Zero** | False-Alarm Rate ↓ | **45.0%** | 84.2% | 77.6% | 92.0% | 98.1% | 94.2% | 96.1% |
-| **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | – | 68.9% | – | 75.3% |
-| **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 60.1% | 38.1% | 44.5% | 33.9% |
+| **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | – |
+| **PII-Zero** | False-Alarm Rate ↓ | **45.0%** | 84.2% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
+| **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | 68.9% | – | 75.3% | – |
+| **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
 | **ai4privacy-300k** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
 | **CredData** | Span F1 ↑ | 38.3% | – | **52.9%** | – | – | – | – |
 
