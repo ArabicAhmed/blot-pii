@@ -65,7 +65,9 @@ def test_remote_revision_propagates_to_tokenizer_and_calibration(tmp_path):
 def test_release_config_compatibility():
     project = Path(__file__).resolve().parents[1]
     manifest = (project / "pyproject.toml").read_text(encoding="utf8")
-    assert manifest.count('"onnxruntime>=1.20.0"') == 3
+    for extra, minimum in (("onnx", "1.20.0"), ("demo", "1.20.0"), ("export", "1.22.0")):
+        requirements = manifest.split(f"\n{extra} = [", 1)[1].split("]", 1)[0]
+        assert f'"onnxruntime>={minimum}"' in requirements
     for rel_path in ("README.md", "demo/web/index.html", "demo/gradio/app.py"):
         doc = (project / rel_path).read_text(encoding="utf8")
         assert all(score in doc for score in ("43.6%", "83.7%", "45.0%", "84.2%"))

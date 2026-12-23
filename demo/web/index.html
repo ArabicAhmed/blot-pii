@@ -415,7 +415,7 @@
               <path stroke="#787878" stroke-width="2" d="M36 23h17m-17 9h6m20 0h6M36 40h32M36 48h12m16 0h4M36 56h22"/>
               <path stroke="#cecece" stroke-width="5" d="M44 32h15m-9 16h12"/>
             </svg>
-            <strong>Waiting for the model</strong>
+            <strong id="resultStatus">Waiting for the model</strong>
             <p>Detected entities and redacted text will appear here.</p>
           </div>
           <div id="metricsBar" class="metrics-bar" role="status"></div>
@@ -656,6 +656,22 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
     const $ = (id) => document.getElementById(id);
     const engine = new BlotBrowserEngine();
     let lastSpans = [];
+    let resultVersion = 0;
+    let loadingModel = false;
+
+    function clearResults(message) {
+      // Discard both visible data and any prediction still running on earlier input.
+      ++resultVersion;
+      lastSpans = [];
+      $("results").hidden = true;
+      $("emptyResult").hidden = false;
+      $("resultStatus").textContent = message;
+      for (const id of ["metricsBar", "highlightCanvas", "redactedBox", "spansTableBody"]) {
+        $(id).replaceChildren();
+      }
+      $("runBtn").disabled = loadingModel || !engine.session;
+      $("runBtn").textContent = "Detect & redact";
+    }
     let activeCodeLang = "pytorch";
 
     // A local preview may read same-origin files, never the private Hub token.
@@ -720,12 +736,13 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
     }
 
     async function runInference() {
-      if (!engine.session) return;
+      if (!engine.session || loadingModel) return;
+      clearResults("Detecting entities…");
+      const version = resultVersion;
       const rawText = $("inputText").value;
       const policy = $("policySelect").value;
       const operatingPoint = $("opSelect").value;
       const confidenceThreshold = parseFloat($("threshRange").value) || 0;
-      const maskStyle = $("maskSelect").value;
 
       $("runBtn").disabled = true;
       $("runBtn").textContent = "Running...";
@@ -736,6 +753,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
           operatingPoint,
           confidenceThreshold,
         });
+        if (version !== resultVersion) return;
         $("emptyResult").hidden = true;
         $("results").hidden = false;
         lastSpans = spans;
@@ -746,17 +764,24 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
           ` · Runtime: <code>${escapeHtml(engine.runtimeLabel)}</code>` +
           ` · Policy: <code>${escapeHtml(policy)}</code> (<code>${escapeHtml(operatingPoint)}</code>)`;
         $("highlightCanvas").innerHTML = renderHighlighted(rawText, spans);
-        $("redactedBox").textContent = redactText(rawText, spans, maskStyle);
+        $("redactedBox").textContent = redactText(rawText, spans, $("maskSelect").value);
         renderTable(spans);
       } catch (err) {
+        if (version !== resultVersion) return;
+        clearResults("Detection failed");
         $("metricsBar").innerHTML = `<strong class="error">Inference Error:</strong> ${escapeHtml(err.message || String(err))}`;
       } finally {
-        $("runBtn").disabled = false;
-        $("runBtn").textContent = "Detect & redact";
+        if (version === resultVersion) {
+          $("runBtn").disabled = false;
+          $("runBtn").textContent = "Detect & redact";
+        }
       }
     }
 
     async function loadModel(tokenOverride = null) {
+      if (loadingModel) return;
+      loadingModel = true;
+      clearResults("Waiting for the model");
       const mode = $("runtimeSelect").value;
       const tok = tokenOverride !== null ? tokenOverride : savedToken;
       $("runBtn").disabled = true;
@@ -779,9 +804,10 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
             setStatus(phase === "ready" ? "ready" : "loading", message, pct);
           },
         });
-        $("runBtn").disabled = false;
+        loadingModel = false;
         await runInference();
       } catch (err) {
+        loadingModel = false;
         if (err && err.authRequired) {
           setStatus("private", tok ? "Check your token and model access" : "Private model");
           $("authBox").classList.add("visible");
@@ -803,7 +829,10 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
       $("charCount").textContent = count.toLocaleString() + (count === 1 ? " character" : " characters");
     }
     updateCount();
-    $("inputText").addEventListener("input", updateCount);
+    $("inputText").addEventListener("input", () => {
+      updateCount();
+      if (engine.session && !loadingModel) clearResults("Text changed. Run detection again.");
+    });
 
     // Wire up tabs
     document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -850,6 +879,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
     $("policySelect").addEventListener("change", runInference);
     $("opSelect").addEventListener("change", runInference);
     $("maskSelect").addEventListener("change", () => {
+      if ($("results").hidden) return;
       $("redactedBox").textContent = redactText($("inputText").value, lastSpans, $("maskSelect").value);
     });
     $("threshRange").addEventListener("change", runInference);

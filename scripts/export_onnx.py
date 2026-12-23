@@ -376,7 +376,7 @@ def main() -> None:
         dummy_ids = torch.tensor([[5050, 829, 374, 29405, 9082, 13]], dtype=torch.long)
         dummy_mask = torch.ones_like(dummy_ids)
 
-        print("Tracing FP32 ONNX graph (opset 17, legacy TorchScript exporter for 0 control-flow ops)...")
+        print("Tracing FP32 ONNX graph (opset 18, legacy TorchScript exporter for 0 control-flow ops)...")
         with torch.no_grad():
             torch.onnx.export(
                 wrapper,

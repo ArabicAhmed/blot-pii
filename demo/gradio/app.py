@@ -23,7 +23,10 @@ HF_TOKEN = os.environ.get("HF_TOKEN") or None
 LENGTH_DAMPED_EXACT_ALPHA = 0.35
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
-BENCHMARKS_IMG = ASSETS_DIR / "benchmarks.png"
+# In the GitHub checkout use the same chart as the README and browser demo.
+BENCHMARKS_IMG = Path(__file__).resolve().parent.parent.parent / "assets" / "benchmarks.png"
+if not BENCHMARKS_IMG.is_file():
+    BENCHMARKS_IMG = ASSETS_DIR / "benchmarks.png"
 
 # Clean pastel palette matching warm editorial UI
 ENTITY_COLOR_MAP: Dict[str, str] = {
