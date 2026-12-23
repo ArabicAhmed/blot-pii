@@ -144,14 +144,14 @@ def _cmd_redact(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         )
     else:
         import torch
-        from transformers import AutoModelForTokenClassification, AutoTokenizer
+        from transformers import AutoTokenizer
+        from .modeling_blot import BlotPIIForTokenClassification
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
+        tokenizer = AutoTokenizer.from_pretrained(args.model)
         dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
-        model = AutoModelForTokenClassification.from_pretrained(
+        model = BlotPIIForTokenClassification.from_pretrained(
             args.model,
-            trust_remote_code=True,
             dtype=dtype,
         ).to(device)
         spans = model.predict(

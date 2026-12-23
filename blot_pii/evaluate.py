@@ -174,14 +174,14 @@ def evaluate_dataset(
         )
     elif backend == "pytorch":
         import torch
-        from transformers import AutoModelForTokenClassification, AutoTokenizer
+        from transformers import AutoTokenizer
+        from .modeling_blot import BlotPIIForTokenClassification
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir, trust_remote_code=True)
+        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir)
         dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
-        model = AutoModelForTokenClassification.from_pretrained(
+        model = BlotPIIForTokenClassification.from_pretrained(
             model_id_or_dir,
-            trust_remote_code=True,
             dtype=dtype,
         ).to(device)
         preds = model.predict(

@@ -2,14 +2,13 @@
 
 import json
 import torch
-from transformers import AutoModelForTokenClassification
+from blot_pii import BlotPIIForTokenClassification
 
 MODEL_ID = "ArabicAhmed/blot-pii"
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-model = AutoModelForTokenClassification.from_pretrained(
+model = BlotPIIForTokenClassification.from_pretrained(
     MODEL_ID,
-    trust_remote_code=True,
     dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
 ).to(device)
 

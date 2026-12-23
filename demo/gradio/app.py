@@ -750,15 +750,17 @@ print(model.predict(text))
 print(model.redact(text, policy="broad_gdpr")["text"])
 ```
 
-### 2. Ultra-Fast Local CPU (`onnxruntime` + `376.7 MiB` Q4 ONNX)
+### 2. Ultra-Fast Local CPU (`onnxruntime` + `376.7 MiB` Q4 ONNX, zero `trust_remote_code`)
 ```python
+import json
+from pathlib import Path
 import numpy as np, onnxruntime as ort
 from huggingface_hub import hf_hub_download
-from transformers import AutoConfig, AutoTokenizer
+from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
 tokenizer = AutoTokenizer.from_pretrained(model_id)
-config = AutoConfig.from_pretrained(model_id, trust_remote_code=True)
+id2label = json.loads(Path(hf_hub_download(model_id, "config.json")).read_text(encoding="utf-8"))["id2label"]
 onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx")
 hf_hub_download(model_id, "onnx/model_q4.onnx_data")
 
@@ -768,7 +770,7 @@ logits = sess.run(None, {
     "input_ids": enc["input_ids"].astype(np.int64),
     "attention_mask": enc["attention_mask"].astype(np.int64),
 })[0]
-print([config.id2label[int(i)] for i in logits[0].argmax(-1)])
+print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 ```
 """
 
@@ -779,7 +781,7 @@ def build_ui() -> gr.Blocks:
             """
             <div id="hero-banner">
               <h1 style="margin:0 0 6px 0; font-size:28px; color:#191918;">
-                🛡️ Blot-PII <span style="font-size:15px; font-weight:500; color:#4E7342;">607M · Apache 2.0</span>
+                🛡️ Blot-PII <span style="font-size:15px; font-weight:500; color:#4E7342;">598M · Apache 2.0</span>
               </h1>
               <p style="margin:0 0 12px 0; color:#55524B; font-size:15px;">
                 Bidirectional Qwen3 token classifier with BIOES CRF decoding &amp; subtoken boundary trimming —

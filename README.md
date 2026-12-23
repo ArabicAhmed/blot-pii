@@ -1,6 +1,6 @@
 # Blot-PII
 
-**Blot-PII** is a 607M-parameter bidirectional token-classification model for personally identifiable information (PII) and secret detection. It handles multilingual text across **11+ languages**, structured enterprise formats (JSON, XML, SQL, CSV, emails), and long documents up to **32,768 tokens**.
+**Blot-PII** is a 598M-parameter bidirectional token-classification model for personally identifiable information (PII) and secret detection. It handles multilingual text across **11+ languages**, structured enterprise formats (JSON, XML, SQL, CSV, emails), and long documents up to **32,768 tokens**.
 
 Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b)), Blot-PII labels an entire sequence in a single forward pass and decodes coherent spans with a constrained BIOES CRF decoder. Two built-in policies let you switch at runtime between **`strict_private`** (8 personal PII & secret categories that leave public figures and companies untouched) and **`broad_gdpr`** (14 categories adding organizations, locations, job titles, and public entities) without retraining.
 
@@ -12,7 +12,7 @@ Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](htt
 - **Dual-policy control:** Switch between `strict_private` (8 classes) and `broad_gdpr` (14 classes) at runtime.
 - **Low false alarms:** Trained to separate private personal data from public figures, organizations, and placeholders.
 - **Long context:** 32,768-token context window, with sliding-window stitching for longer documents.
-- **Runs anywhere:** Ships with PyTorch BF16 weights (1.22 GB) and ONNX exports down to 395 MB (4-bit) for CPU and WebGPU browsers.
+- **Runs anywhere:** Ships with PyTorch BF16 weights (1.20 GB) and ONNX exports down to 395 MB (4-bit) for CPU and WebGPU browsers.
 - **Permissive license:** Apache 2.0 for commercial and on-premises deployment.
 
 ---
@@ -104,6 +104,8 @@ On public-entity text (`"Barack Obama met with executives from Google in Paris o
 
 </details>
 
+> **Running without `trust_remote_code`:** With this package installed, both `BlotONNXPredictor` (static `.onnx` + `.json` files) and PyTorch via `from blot_pii import BlotPIIForTokenClassification` (`BlotPIIForTokenClassification.from_pretrained("ArabicAhmed/blot-pii")`) run with **zero remote code execution**. If you load directly via `AutoModelForTokenClassification` with `trust_remote_code=True` in production, pin a commit SHA with `revision="<commit_sha>"`.
+
 ### Command-Line Interface & Local Package
 
 Install this repository to run calibrated ONNX or PyTorch redaction from the terminal:
@@ -160,14 +162,16 @@ pip install onnxruntime numpy huggingface_hub transformers
 ```
 
 ```python
+import json
+from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 from huggingface_hub import hf_hub_download
-from transformers import AutoConfig, AutoTokenizer
+from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
-config = AutoConfig.from_pretrained(model_id, trust_remote_code=True)
+tokenizer = AutoTokenizer.from_pretrained(model_id)
+id2label = json.loads(Path(hf_hub_download(model_id, "config.json")).read_text(encoding="utf-8"))["id2label"]
 
 onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx")
 hf_hub_download(model_id, "onnx/model_q4.onnx_data")
@@ -185,7 +189,7 @@ logits = sess.run(
         "attention_mask": enc["attention_mask"].astype(np.int64),
     },
 )[0]
-print([config.id2label[int(i)] for i in logits[0].argmax(-1)])
+print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 ```
 
 <details>
@@ -315,7 +319,7 @@ All scores below use default unthresholded decoding with no regex rules or check
 |---|---|
 | **Base model** | [`perplexity-ai/pplx-embed-v1-0.6b`](https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b) (MIT) |
 | **Architecture** | 28-layer bidirectional Qwen3 encoder with character-morphology adapter and dual BIOES CRF heads |
-| **Parameters** | 607M |
+| **Parameters** | 598M |
 | **Context length** | 32,768 tokens (automatic sliding-window stitching for longer texts) |
 | **Languages** | English, Chinese, Korean, Japanese, Arabic, Russian, German, French, Spanish, Italian, Dutch (plus broader multilingual coverage) |
 | **Output tags** | 33 strict BIOES tags (8 classes + `O`) and 25 broad BIOES tags (6 classes + `O`) |

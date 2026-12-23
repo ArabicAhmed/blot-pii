@@ -176,7 +176,7 @@ def render_benchmarks(out_path: Path) -> None:
     ax.text(
         left_x + 2.90,
         fig_h - 0.50,
-        "607M  ·  Apache 2.0",
+        "598M  ·  Apache 2.0",
         ha="center",
         va="center",
         fontsize=9.4,

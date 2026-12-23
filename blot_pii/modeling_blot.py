@@ -1,6 +1,7 @@
 """Self-contained Hugging Face PyTorch implementation of Blot-PII.
 
 Compatible with:
+  - `from blot_pii import BlotPIIForTokenClassification` (`.from_pretrained(...)`, zero `trust_remote_code`)
   - `transformers.AutoModelForTokenClassification.from_pretrained(..., trust_remote_code=True)`
   - `transformers.pipeline("token-classification", ..., trust_remote_code=True)`
   - High-level calibrated inference via `model.predict(...)` and `model.redact(...)`
@@ -661,8 +662,7 @@ class BlotCharMorphAdapter(nn.Module):
         vocab_size: int = 151936,
         morph_dim: int = 32,
         morph_hidden: int = 128,
-        kernel_size: int = 5,
-        kernel_sizes: Optional[Sequence[int]] = None,
+        kernel_sizes: Optional[Sequence[int]] = (3, 5, 9),
         post_norm_skip: bool = True,
         dropout: float = 0.1,
         init_gate: float = 0.0,
@@ -673,9 +673,7 @@ class BlotCharMorphAdapter(nn.Module):
         self.vocab_size = int(vocab_size)
         self.morph_dim = int(morph_dim)
         self.morph_hidden = int(morph_hidden)
-        self.kernel_size = int(kernel_size)
-        self.kernel_sizes = tuple(int(k) for k in kernel_sizes) if kernel_sizes else ()
-        self.multi_scale = len(self.kernel_sizes) > 0
+        self.kernel_sizes = tuple(int(k) for k in (kernel_sizes or (3, 5, 9)))
         self.post_norm_skip = bool(post_norm_skip)
         self.dropout = float(dropout)
 
@@ -690,35 +688,22 @@ class BlotCharMorphAdapter(nn.Module):
             persistent=True,
         )
 
-        if self.multi_scale:
-            self.dw_convs = nn.ModuleList(
-                [
-                    nn.Conv1d(
-                        self.morph_dim,
-                        self.morph_dim,
-                        kernel_size=k,
-                        padding=k // 2,
-                        groups=self.morph_dim,
-                        bias=True,
-                    )
-                    for k in self.kernel_sizes
-                ]
-            )
-            self.conv_proj = nn.Linear(
-                self.morph_dim * (1 + len(self.kernel_sizes)), self.morph_dim, bias=False
-            )
-            self.dw_conv = None
-        else:
-            self.dw_conv = nn.Conv1d(
-                self.morph_dim,
-                self.morph_dim,
-                kernel_size=self.kernel_size,
-                padding=self.kernel_size // 2,
-                groups=self.morph_dim,
-                bias=True,
-            )
-            self.dw_convs = None
-            self.conv_proj = None
+        self.dw_convs = nn.ModuleList(
+            [
+                nn.Conv1d(
+                    self.morph_dim,
+                    self.morph_dim,
+                    kernel_size=k,
+                    padding=k // 2,
+                    groups=self.morph_dim,
+                    bias=True,
+                )
+                for k in self.kernel_sizes
+            ]
+        )
+        self.conv_proj = nn.Linear(
+            self.morph_dim * (1 + len(self.kernel_sizes)), self.morph_dim, bias=False
+        )
 
         self.morph_norm = BlotRMSNorm(self.morph_dim, eps=rms_norm_eps)
         self.fc1 = nn.Linear(self.morph_dim, self.morph_hidden, bias=True)
@@ -759,18 +744,13 @@ class BlotCharMorphAdapter(nn.Module):
             mask_f = (attention_mask > 0).to(torch.float32).unsqueeze(-1)
             raw_feat = raw_feat * mask_f
 
-        if self.multi_scale and self.dw_convs is not None and self.conv_proj is not None:
-            conv_dtype = self.dw_convs[0].weight.dtype
-            conv_in = raw_feat.to(conv_dtype)
-            conv_in_t = conv_in.transpose(1, 2)
-            branches = [conv_in] + [conv(conv_in_t).transpose(1, 2) for conv in self.dw_convs]
-            conv_feat = conv_in + self.conv_proj(
-                torch.cat(branches, dim=-1).to(self.conv_proj.weight.dtype)
-            ).to(conv_dtype)
-        else:
-            assert self.dw_conv is not None
-            conv_in = raw_feat.to(self.dw_conv.weight.dtype)
-            conv_feat = conv_in + self.dw_conv(conv_in.transpose(1, 2)).transpose(1, 2)
+        conv_dtype = self.dw_convs[0].weight.dtype
+        conv_in = raw_feat.to(conv_dtype)
+        conv_in_t = conv_in.transpose(1, 2)
+        branches = [conv_in] + [conv(conv_in_t).transpose(1, 2) for conv in self.dw_convs]
+        conv_feat = conv_in + self.conv_proj(
+            torch.cat(branches, dim=-1).to(self.conv_proj.weight.dtype)
+        ).to(conv_dtype)
 
         if mask_f is not None:
             conv_feat = conv_feat * mask_f.to(conv_feat.dtype)
@@ -915,16 +895,6 @@ class BoundedDocFiLM(nn.Module):
         return hidden_states * scale.to(hidden_states.dtype) + d_beta.unsqueeze(1).to(hidden_states.dtype)
 
 
-class DocPresenceHead(nn.Module):
-    def __init__(self, hidden_size: int, num_targets: int, mlp_hidden: int = 128) -> None:
-        super().__init__()
-        self.fc1 = nn.Linear(hidden_size, mlp_hidden, bias=True)
-        self.fc2 = nn.Linear(mlp_hidden, num_targets, bias=True)
-
-    def forward(self, doc_vec: torch.Tensor) -> torch.Tensor:
-        return self.fc2(F.silu(self.fc1(doc_vec.to(self.fc1.weight.dtype))))
-
-
 class BroadEntityHead(nn.Module):
     def __init__(
         self,
@@ -943,54 +913,6 @@ class BroadEntityHead(nn.Module):
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
         h = F.silu(self.norm(self.fc1(hidden_states)))
         return self.fc2(self.dropout(h))
-
-
-class ContextConditionedTokenPrivacyHead(nn.Module):
-    def __init__(
-        self,
-        hidden_size: int,
-        mlp_hidden: int = 128,
-        doc_dim: int = 0,
-        broad_num_labels: int = 0,
-    ) -> None:
-        super().__init__()
-        self.hidden_size = int(hidden_size)
-        self.doc_dim = int(doc_dim)
-        self.broad_num_labels = int(broad_num_labels)
-        in_dim = self.hidden_size + self.doc_dim + self.broad_num_labels
-        self.fc1 = nn.Linear(in_dim, int(mlp_hidden), bias=True)
-        self.fc2 = nn.Linear(int(mlp_hidden), 1, bias=True)
-
-    def forward(
-        self,
-        hidden_states: torch.Tensor,
-        doc_vec: Optional[torch.Tensor] = None,
-        broad_logits: Optional[torch.Tensor] = None,
-    ) -> torch.Tensor:
-        bsz, seq_len, _ = hidden_states.shape
-        parts: List[torch.Tensor] = [hidden_states]
-        if self.doc_dim > 0:
-            if doc_vec is not None:
-                parts.append(
-                    doc_vec.to(device=hidden_states.device, dtype=hidden_states.dtype)
-                    .unsqueeze(1)
-                    .expand(bsz, seq_len, self.doc_dim)
-                )
-            else:
-                parts.append(hidden_states.new_zeros((bsz, seq_len, self.doc_dim)))
-        if self.broad_num_labels > 0:
-            if broad_logits is not None:
-                b_probs = F.softmax(broad_logits.detach().float(), dim=-1).to(hidden_states.dtype)
-                if b_probs.shape[-1] > self.broad_num_labels:
-                    b_probs = b_probs[..., : self.broad_num_labels]
-                elif b_probs.shape[-1] < self.broad_num_labels:
-                    pad = hidden_states.new_zeros((bsz, seq_len, self.broad_num_labels - b_probs.shape[-1]))
-                    b_probs = torch.cat([b_probs, pad], dim=-1)
-                parts.append(b_probs)
-            else:
-                parts.append(hidden_states.new_zeros((bsz, seq_len, self.broad_num_labels)))
-        x = parts[0] if len(parts) == 1 else torch.cat(parts, dim=-1)
-        return self.fc2(F.silu(self.fc1(x))).squeeze(-1)
 
 
 class SubtokenBoundaryHead(nn.Module):
@@ -1311,14 +1233,12 @@ class ConstrainedBIOESCRF(nn.Module):
     def __init__(
         self,
         entity_types: List[str],
-        block_size: int = 64,
         center_transitions: bool = True,
     ) -> None:
         super().__init__()
         self.entity_types = list(entity_types)
         self.id2label, self.label2id = build_bioes_label_maps(self.entity_types)
         self.num_labels = len(self.id2label)
-        self.block_size = int(block_size)
         self.center_transitions = bool(center_transitions)
 
         start_np, end_np, trans_np = _build_bioes_masks_np(self.entity_types)
@@ -1612,229 +1532,6 @@ class ConstrainedBIOESCRF(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# Sparse Span Cross-Attention Verifier (Preserves full checkpoint weights)
-# ---------------------------------------------------------------------------
-
-class _SpanDecoderLayer(nn.Module):
-    def __init__(
-        self,
-        d_model: int,
-        num_heads: int,
-        ffn_dim: int,
-        dropout: float = 0.1,
-        rms_norm_eps: float = 1e-6,
-    ) -> None:
-        super().__init__()
-        self.d_model = int(d_model)
-        self.num_heads = int(num_heads)
-        self.head_dim = self.d_model // self.num_heads
-        self.scale = 1.0 / math.sqrt(self.head_dim)
-        self.dropout_p = float(dropout)
-
-        self.self_norm = BlotRMSNorm(self.d_model, eps=rms_norm_eps)
-        self.self_qkv = nn.Linear(self.d_model, 3 * self.d_model, bias=False)
-        self.self_o = nn.Linear(self.d_model, self.d_model, bias=False)
-
-        self.cross_norm = BlotRMSNorm(self.d_model, eps=rms_norm_eps)
-        self.cross_q = nn.Linear(self.d_model, self.d_model, bias=False)
-        self.cross_kv = nn.Linear(self.d_model, 2 * self.d_model, bias=False)
-        self.cross_o = nn.Linear(self.d_model, self.d_model, bias=False)
-
-        self.ffn_norm = BlotRMSNorm(self.d_model, eps=rms_norm_eps)
-        self.ffn_fc1 = nn.Linear(self.d_model, ffn_dim, bias=True)
-        self.ffn_fc2 = nn.Linear(ffn_dim, self.d_model, bias=True)
-        self.resid_dropout = nn.Dropout(self.dropout_p) if self.dropout_p > 0.0 else nn.Identity()
-
-    def _attend(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, valid_mask: torch.Tensor) -> torch.Tensor:
-        ac_device = q.device.type if q.device.type != "meta" else "cpu"
-        with torch.amp.autocast(device_type=ac_device, enabled=False):
-            scores = torch.matmul(q.float(), k.float().transpose(-2, -1)) * self.scale
-            probs = F.softmax(scores.masked_fill(~valid_mask, -1e9), dim=-1, dtype=torch.float32)
-            if self.training and self.dropout_p > 0.0:
-                probs = F.dropout(probs, p=self.dropout_p, training=True)
-            return torch.matmul(probs, v.float()).to(q.dtype)
-
-    def forward(
-        self,
-        x: torch.Tensor,
-        memory: torch.Tensor,
-        span_mask: torch.Tensor,
-        self_attn_valid: torch.Tensor,
-        cross_attn_valid: torch.Tensor,
-        has_doc_mask: torch.Tensor,
-    ) -> torch.Tensor:
-        bsz, num_spans, _ = x.shape
-        mem_len = memory.shape[1]
-        span_mask_f = span_mask.unsqueeze(-1).to(x.dtype)
-
-        qkv = self.self_qkv(self.self_norm(x)).view(bsz, num_spans, 3, self.num_heads, self.head_dim)
-        sa = self._attend(
-            qkv[:, :, 0].transpose(1, 2),
-            qkv[:, :, 1].transpose(1, 2),
-            qkv[:, :, 2].transpose(1, 2),
-            self_attn_valid,
-        ).transpose(1, 2).contiguous().view(bsz, num_spans, self.d_model)
-        x = (x + self.resid_dropout(self.self_o(sa))) * span_mask_f
-
-        q_c = self.cross_q(self.cross_norm(x)).view(bsz, num_spans, self.num_heads, self.head_dim).transpose(1, 2)
-        kv_c = self.cross_kv(memory).view(bsz, mem_len, 2, self.num_heads, self.head_dim)
-        ca = self._attend(
-            q_c, kv_c[:, :, 0].transpose(1, 2), kv_c[:, :, 1].transpose(1, 2), cross_attn_valid
-        ).transpose(1, 2).contiguous().view(bsz, num_spans, self.d_model)
-        x = (x + self.resid_dropout(self.cross_o(ca)) * has_doc_mask.to(x.dtype)) * span_mask_f
-
-        ffn = self.ffn_fc2(F.gelu(self.ffn_fc1(self.ffn_norm(x))))
-        return (x + self.resid_dropout(ffn)) * span_mask_f
-
-
-class SparseSpanCrossAttentionVerifier(nn.Module):
-    def __init__(
-        self,
-        hidden_size: int,
-        num_head_a_tags: int,
-        num_head_b_tags: int = 0,
-        num_span_classes: int = 15,
-        d_model: int = 512,
-        num_layers: int = 2,
-        num_heads: int = 8,
-        max_k: int = 32,
-        det_dim: int = 16,
-        dropout: float = 0.1,
-        rms_norm_eps: float = 1e-6,
-    ) -> None:
-        super().__init__()
-        self.hidden_size = int(hidden_size)
-        self.num_head_a_tags = int(num_head_a_tags)
-        self.num_head_b_tags = int(num_head_b_tags)
-        self.num_span_classes = int(num_span_classes)
-        self.d_model = int(d_model)
-        self.max_k = int(max_k)
-        self.det_dim = int(det_dim)
-
-        self.span_in_dim = 3 * self.hidden_size + self.num_head_a_tags + self.num_head_b_tags + 2 + self.det_dim
-        self.span_norm = nn.LayerNorm(self.span_in_dim)
-        self.span_fc1 = nn.Linear(self.span_in_dim, self.d_model, bias=True)
-        self.span_fc2 = nn.Linear(self.d_model, self.d_model, bias=True)
-        self.span_drop = nn.Dropout(float(dropout)) if float(dropout) > 0.0 else nn.Identity()
-
-        self.mem_proj = nn.Linear(self.hidden_size, self.d_model, bias=False)
-        self.mem_norm = BlotRMSNorm(self.d_model, eps=rms_norm_eps)
-        self.layers = nn.ModuleList(
-            [
-                _SpanDecoderLayer(
-                    d_model=self.d_model,
-                    num_heads=int(num_heads),
-                    ffn_dim=2 * self.d_model,
-                    dropout=float(dropout),
-                    rms_norm_eps=rms_norm_eps,
-                )
-                for _ in range(int(num_layers))
-            ]
-        )
-        self.final_norm = BlotRMSNorm(self.d_model, eps=rms_norm_eps)
-        self.class_head = nn.Linear(self.d_model, self.num_span_classes, bias=True)
-        self.keep_head = nn.Linear(self.d_model, 1, bias=True)
-        self.private_head = nn.Linear(self.d_model, 1, bias=True)
-
-    def forward(
-        self,
-        hidden_states: torch.Tensor,
-        attention_mask: Optional[torch.Tensor],
-        span_starts: torch.Tensor,
-        span_ends: torch.Tensor,
-        span_mask: torch.Tensor,
-        head_a_probs: Optional[torch.Tensor] = None,
-        head_b_probs: Optional[torch.Tensor] = None,
-        privacy_probs: Optional[torch.Tensor] = None,
-        det_bits: Optional[torch.Tensor] = None,
-    ) -> Dict[str, torch.Tensor]:
-        bsz, seq_len, hidden_dim = hidden_states.shape
-        num_spans = span_starts.shape[1]
-        device = hidden_states.device
-        dtype = hidden_states.dtype
-        if bsz == 0 or seq_len == 0 or num_spans == 0:
-            return {
-                "span_class_logits": hidden_states.new_zeros((bsz, num_spans, self.num_span_classes)),
-                "span_keep_logits": hidden_states.new_zeros((bsz, num_spans)),
-                "span_private_logits": hidden_states.new_zeros((bsz, num_spans)),
-            }
-
-        span_mask_b = span_mask.to(device=device, dtype=torch.bool)
-        s = span_starts.to(device=device, dtype=torch.long).clamp(0, seq_len - 1)
-        e = torch.maximum(span_ends.to(device=device, dtype=torch.long).clamp(0, seq_len - 1), s)
-        doc_valid = (
-            attention_mask.to(device=device) > 0
-            if attention_mask is not None
-            else torch.ones((bsz, seq_len), dtype=torch.bool, device=device)
-        )
-
-        h_start = torch.gather(hidden_states, 1, s.unsqueeze(-1).expand(bsz, num_spans, hidden_dim))
-        h_end = torch.gather(hidden_states, 1, e.unsqueeze(-1).expand(bsz, num_spans, hidden_dim))
-
-        ac_device = device.type if device.type != "meta" else "cpu"
-        with torch.amp.autocast(device_type=ac_device, enabled=False):
-            pos = torch.arange(seq_len, device=device, dtype=torch.long).view(1, 1, seq_len)
-            in_span = (pos >= s.unsqueeze(-1)) & (pos <= e.unsqueeze(-1)) & doc_valid.unsqueeze(1)
-            in_span_f = in_span.float()
-            pool_w = in_span_f / in_span_f.sum(dim=-1, keepdim=True).clamp(min=1.0)
-            h_mean = torch.bmm(pool_w, hidden_states.float()).to(dtype)
-
-            ha_mean = (
-                torch.bmm(pool_w, head_a_probs.to(device=device).float()).to(dtype)
-                if head_a_probs is not None
-                else hidden_states.new_zeros((bsz, num_spans, self.num_head_a_tags))
-            )
-            parts = [h_start, h_end, h_mean, ha_mean]
-            if self.num_head_b_tags > 0:
-                hb_mean = (
-                    torch.bmm(pool_w, head_b_probs.to(device=device).float()).to(dtype)
-                    if head_b_probs is not None
-                    else hidden_states.new_zeros((bsz, num_spans, self.num_head_b_tags))
-                )
-                parts.append(hb_mean)
-            if privacy_probs is not None:
-                pp = privacy_probs.to(device=device).float()
-                if pp.ndim == 2:
-                    pp = pp.unsqueeze(-1)
-                parts.append(torch.bmm(pool_w, pp[..., :1]).to(dtype))
-            else:
-                parts.append(hidden_states.new_zeros((bsz, num_spans, 1)))
-            parts.append(torch.log1p((e - s + 1).clamp(min=1).float().unsqueeze(-1)).to(dtype))
-            if self.det_dim > 0:
-                parts.append(
-                    det_bits.to(device=device, dtype=dtype)
-                    if det_bits is not None
-                    else hidden_states.new_zeros((bsz, num_spans, self.det_dim))
-                )
-
-        span_feats = torch.cat(parts, dim=-1) * span_mask_b.unsqueeze(-1).to(dtype)
-        x = self.span_fc2(self.span_drop(F.gelu(self.span_fc1(self.span_norm(span_feats)))))
-        x = x * span_mask_b.unsqueeze(-1).to(x.dtype)
-
-        memory = self.mem_norm(self.mem_proj(hidden_states)) * doc_valid.unsqueeze(-1).to(dtype)
-
-        k_idx = torch.arange(num_spans, device=device)
-        diag_k = (k_idx.unsqueeze(0) == k_idx.unsqueeze(1)).unsqueeze(0)
-        valid_keys = span_mask_b.unsqueeze(1).expand(bsz, num_spans, num_spans)
-        self_attn_valid = torch.where(
-            span_mask_b.unsqueeze(-1), valid_keys, diag_k.expand(bsz, num_spans, num_spans)
-        ).unsqueeze(1)
-        has_doc = doc_valid.any(dim=-1, keepdim=True)
-        first_tok = (torch.arange(seq_len, device=device) == 0).unsqueeze(0)
-        cross_attn_valid = (doc_valid | ((~has_doc) & first_tok)).unsqueeze(1).unsqueeze(2)
-        has_doc_mask = has_doc.unsqueeze(-1)
-
-        for layer in self.layers:
-            x = layer(x, memory, span_mask_b, self_attn_valid, cross_attn_valid, has_doc_mask)
-        x = self.final_norm(x) * span_mask_b.unsqueeze(-1).to(x.dtype)
-        return {
-            "span_class_logits": self.class_head(x),
-            "span_keep_logits": self.keep_head(x).squeeze(-1),
-            "span_private_logits": self.private_head(x).squeeze(-1),
-        }
-
-
-# ---------------------------------------------------------------------------
 # Hugging Face Output Dataclass & PreTrainedModel
 # ---------------------------------------------------------------------------
 
@@ -1851,8 +1548,6 @@ class BlotPIITokenClassificationOutput(TokenClassifierOutput):
     broad_logits: Optional[torch.FloatTensor] = None
     broad_lead_trim_logits: Optional[torch.FloatTensor] = None
     broad_trail_trim_logits: Optional[torch.FloatTensor] = None
-    privacy_logits: Optional[torch.FloatTensor] = None
-    doc_presence_logits: Optional[torch.FloatTensor] = None
 
 
 class BlotPIIForTokenClassification(PreTrainedModel):
@@ -1862,6 +1557,11 @@ class BlotPIIForTokenClassification(PreTrainedModel):
     base_model_prefix = "backbone"
     supports_gradient_checkpointing = True
     _no_split_modules = ["Qwen3DecoderLayer"]
+    _keys_to_ignore_on_load_unexpected = [
+        r"^span_verifier\.",
+        r"^token_privacy_head\.",
+        r"^doc_presence_head\.",
+    ]
     _supports_sdpa = True
     _supports_flash_attn_2 = True
     _supports_flash_attn = True
@@ -1889,8 +1589,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
                 vocab_size=vocab_size,
                 morph_dim=int(config.char_morph_dim),
                 morph_hidden=int(config.char_morph_hidden),
-                kernel_size=int(config.char_morph_kernel_size),
-                kernel_sizes=config.char_morph_kernels or None,
+                kernel_sizes=config.char_morph_kernels or (3, 5, 9),
                 post_norm_skip=bool(config.char_morph_post_norm_skip),
                 dropout=float(config.char_morph_dropout),
                 init_gate=float(config.char_morph_init_gate),
@@ -1900,11 +1599,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             else None
         )
 
-        need_doc_pool = bool(
-            config.use_doc_film
-            or config.use_doc_presence_head
-            or (config.use_token_privacy_head and config.token_privacy_use_doc_and_broad)
-        )
+        need_doc_pool = bool(config.use_doc_film)
         self.doc_pool: Optional[BidirectionalDocAttentionPool] = (
             BidirectionalDocAttentionPool(
                 hidden_size=hidden_size,
@@ -1923,15 +1618,6 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             if bool(config.use_doc_film)
             else None
         )
-        self.doc_presence_head: Optional[DocPresenceHead] = (
-            DocPresenceHead(
-                hidden_size=hidden_size,
-                num_targets=1 + len(config.entity_types),
-                mlp_hidden=int(config.doc_film_hidden),
-            )
-            if bool(config.use_doc_presence_head)
-            else None
-        )
 
         cls_drop = float(config.classifier_dropout)
         self.dropout = nn.Dropout(cls_drop) if cls_drop > 0.0 else nn.Identity()
@@ -1939,7 +1625,6 @@ class BlotPIIForTokenClassification(PreTrainedModel):
         self.crf: Optional[ConstrainedBIOESCRF] = (
             ConstrainedBIOESCRF(
                 list(config.entity_types),
-                block_size=int(config.crf_block_size),
                 center_transitions=bool(config.crf_center_transitions),
             )
             if bool(config.use_crf)
@@ -1976,7 +1661,6 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             self.broad_crf: Optional[ConstrainedBIOESCRF] = (
                 ConstrainedBIOESCRF(
                     broad_types,
-                    block_size=int(config.crf_block_size),
                     center_transitions=bool(config.crf_center_transitions),
                 )
                 if bool(config.use_crf)
@@ -1997,36 +1681,6 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             self.broad_head = None
             self.broad_crf = None
             self.broad_boundary_head = None
-
-        if bool(config.use_token_privacy_head):
-            self.token_privacy_head: Optional[ContextConditionedTokenPrivacyHead] = (
-                ContextConditionedTokenPrivacyHead(
-                    hidden_size=hidden_size,
-                    mlp_hidden=int(config.token_privacy_hidden),
-                    doc_dim=hidden_size if (self.doc_pool is not None and config.token_privacy_use_doc_and_broad) else 0,
-                    broad_num_labels=broad_num if (self.broad_head is not None and config.token_privacy_use_doc_and_broad) else 0,
-                )
-            )
-        else:
-            self.token_privacy_head = None
-
-        if bool(config.use_span_verifier):
-            num_span_classes = 1 + len(config.entity_types) + (len(broad_types) if self.broad_head is not None else 0)
-            self.span_verifier: Optional[SparseSpanCrossAttentionVerifier] = SparseSpanCrossAttentionVerifier(
-                hidden_size=hidden_size,
-                num_head_a_tags=int(config.num_labels),
-                num_head_b_tags=broad_num if self.broad_head is not None else 0,
-                num_span_classes=num_span_classes,
-                d_model=int(config.span_verifier_dim),
-                num_layers=int(config.span_verifier_layers),
-                num_heads=int(config.span_verifier_heads),
-                max_k=int(config.span_verifier_max_k),
-                det_dim=int(config.span_verifier_det_dim),
-                dropout=cls_drop,
-                rms_norm_eps=rms_norm_eps,
-            )
-        else:
-            self.span_verifier = None
 
         self.post_init()
 
@@ -2195,7 +1849,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
         )
         want_hidden = bool(output_hidden_states)
 
-        hidden_states, morph_features, doc_vec, all_hidden = self._forward_backbone(
+        hidden_states, morph_features, _doc_vec, all_hidden = self._forward_backbone(
             input_ids=input_ids,
             attention_mask=attention_mask,
             position_ids=position_ids,
@@ -2205,16 +1859,6 @@ class BlotPIIForTokenClassification(PreTrainedModel):
 
         logits = self.score(self.dropout(hidden_states))
         broad_logits = self.broad_head(hidden_states) if self.broad_head is not None else None
-        privacy_logits = (
-            self.token_privacy_head(hidden_states, doc_vec=doc_vec, broad_logits=broad_logits)
-            if self.token_privacy_head is not None
-            else None
-        )
-        doc_presence_logits = (
-            self.doc_presence_head(doc_vec)
-            if (self.doc_presence_head is not None and doc_vec is not None)
-            else None
-        )
 
         lead_trim_logits: Optional[torch.Tensor] = None
         trail_trim_logits: Optional[torch.Tensor] = None
@@ -2268,8 +1912,6 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             broad_logits=broad_logits,
             broad_lead_trim_logits=broad_lead_trim_logits,
             broad_trail_trim_logits=broad_trail_trim_logits,
-            privacy_logits=privacy_logits,
-            doc_presence_logits=doc_presence_logits,
         )
 
     # -----------------------------------------------------------------------
@@ -2328,7 +1970,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             )
         from transformers import AutoTokenizer
 
-        self._tokenizer_cache = AutoTokenizer.from_pretrained(str(name_or_path), trust_remote_code=True)
+        self._tokenizer_cache = AutoTokenizer.from_pretrained(str(name_or_path))
         return self._tokenizer_cache
 
     @torch.no_grad()

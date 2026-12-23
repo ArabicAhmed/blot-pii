@@ -405,3 +405,112 @@ def test_optional_tokenizer_resolution_and_error():
 
     stub._tokenizer_cache = sentinel
     assert stub._resolve_tokenizer(None) is sentinel
+
+
+def test_legacy_config_keys_ignored_and_unexpected_patterns():
+    import re
+    import transformers.utils.import_utils as _tf_iu
+
+    try:
+        import torchvision  # noqa: F401
+    except Exception:
+        _tf_iu._torchvision_available = False
+    from blot_pii.modeling_blot import BlotPIIForTokenClassification
+
+    legacy_keys = (
+        "char_morph_kernel_size",
+        "use_doc_presence_head",
+        "crf_block_size",
+        "use_token_privacy_head",
+        "token_privacy_hidden",
+        "token_privacy_use_doc_and_broad",
+        "use_span_verifier",
+        "span_verifier_layers",
+        "span_verifier_dim",
+        "span_verifier_heads",
+        "span_verifier_max_k",
+        "span_verifier_det_dim",
+    )
+    cfg = BlotPIIConfig(
+        char_morph_kernel_size=5,
+        use_doc_presence_head=True,
+        crf_block_size=64,
+        use_token_privacy_head=True,
+        token_privacy_hidden=128,
+        token_privacy_use_doc_and_broad=True,
+        use_span_verifier=True,
+        span_verifier_layers=2,
+        span_verifier_dim=512,
+        span_verifier_heads=8,
+        span_verifier_max_k=32,
+        span_verifier_det_dim=16,
+    )
+    cfg_dict = cfg.to_dict()
+    for key in legacy_keys:
+        assert key not in cfg_dict, f"Legacy key leaked into to_dict(): {key}"
+
+    patterns = BlotPIIForTokenClassification._keys_to_ignore_on_load_unexpected
+    assert patterns, "Expected legacy auxiliary key ignore patterns"
+    for sample_key in (
+        "span_verifier.class_head.weight",
+        "token_privacy_head.fc1.bias",
+        "doc_presence_head.fc2.weight",
+    ):
+        assert any(re.search(pat, sample_key) for pat in patterns), sample_key
+    assert not any(re.search(pat, "score.weight") for pat in patterns)
+
+
+def test_rebuild_strict_head_for_custom_labels(tmp_path):
+    import torch
+    import transformers.utils.import_utils as _tf_iu
+
+    try:
+        import torchvision  # noqa: F401
+    except Exception:
+        _tf_iu._torchvision_available = False
+    from blot_pii.finetune import _rebuild_strict_head_for_custom_labels
+    from blot_pii.modeling_blot import BlotPIIForTokenClassification
+
+    tiny_cfg = BlotPIIConfig(
+        vocab_size=256,
+        pad_token_id=0,
+        eos_token_id=0,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=1,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=16,
+        max_position_embeddings=128,
+        char_morph_dim=8,
+        char_morph_hidden=16,
+        doc_film_hidden=16,
+        broad_head_hidden=16,
+    )
+    model = BlotPIIForTokenClassification(tiny_cfg)
+    _rebuild_strict_head_for_custom_labels(model, ["employee_id", "api_secret"])
+
+    assert model.num_labels == 9
+    assert model.score.out_features == 9
+    assert model.crf is not None and model.crf.num_labels == 9
+    assert model.boundary_head is not None and model.boundary_head.num_label_probs == 9
+    assert model.config.entity_types == ["employee_id", "api_secret"]
+
+    ids = torch.tensor([[1, 2, 3, 4]], dtype=torch.long)
+    mask = torch.ones_like(ids)
+    labels = torch.tensor([[0, 1, 3, 8]], dtype=torch.long)
+    out = model(input_ids=ids, attention_mask=mask, labels=labels, return_dict=True)
+    assert out.loss is not None and bool(torch.isfinite(out.loss).item())
+    assert tuple(out.logits.shape) == (1, 4, 9)
+    assert out.lead_trim_logits is not None and tuple(out.lead_trim_logits.shape) == (1, 4, 16)
+    assert out.trail_trim_logits is not None and tuple(out.trail_trim_logits.shape) == (1, 4, 16)
+
+    save_dir = tmp_path / "custom_ckpt"
+    model.save_pretrained(save_dir)
+    reloaded, load_info = BlotPIIForTokenClassification.from_pretrained(save_dir, output_loading_info=True)
+    assert not load_info["missing_keys"], load_info
+    assert not load_info["unexpected_keys"], load_info
+    assert not load_info["mismatched_keys"], load_info
+    assert reloaded.config.num_labels == 9
+    assert reloaded.score.out_features == 9
+    assert reloaded.boundary_head is not None and reloaded.boundary_head.num_label_probs == 9

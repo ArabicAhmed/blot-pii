@@ -56,11 +56,14 @@ def align_spans_to_bioes(
 
 
 def _rebuild_strict_head_for_custom_labels(model: Any, custom_labels: Sequence[str]) -> None:
-    """Replace the strict classification head & CRF to match a custom label schema."""
+    """Replace the strict classification head, CRF, and boundary head to match a custom label schema."""
+    import torch
     import torch.nn as nn
-    from .modeling_blot import ConstrainedBIOESCRF
+    from .modeling_blot import ConstrainedBIOESCRF, SubtokenBoundaryHead
 
     labels_list = list(dict.fromkeys(str(x).strip() for x in custom_labels if str(x).strip()))
+    if not labels_list:
+        raise ValueError("custom_labels must contain at least one non-empty label")
     id2label, label2id = build_bioes_label_maps(labels_list)
     model.config.entity_types = labels_list
     model.config.id2label = id2label
@@ -73,10 +76,35 @@ def _rebuild_strict_head_for_custom_labels(model: Any, custom_labels: Sequence[s
     model.score = nn.Linear(hidden, len(id2label), bias=True).to(device=old_device, dtype=old_dtype)
     if model.crf is not None:
         model.crf = ConstrainedBIOESCRF(
-            id2label=id2label,
-            block_size=int(model.config.crf_block_size),
+            entity_types=labels_list,
             center_transitions=bool(model.config.crf_center_transitions),
         ).to(device=old_device)
+    if model.boundary_head is not None and model.boundary_head.num_label_probs > 0:
+        old_bh = model.boundary_head
+        base_cols = old_bh.hidden_size + old_bh.morph_dim
+        new_bh = SubtokenBoundaryHead(
+            hidden_size=old_bh.hidden_size,
+            max_trim_bins=old_bh.max_trim_bins,
+            morph_dim=old_bh.morph_dim,
+            mlp_hidden=old_bh.mlp_hidden,
+            num_label_probs=len(id2label),
+        ).to(device=old_device, dtype=old_dtype)
+        with torch.no_grad():
+            new_bh.fc1.weight.zero_()
+            new_bh.fc1.weight[:, :base_cols].copy_(old_bh.fc1.weight[:, :base_cols])
+            new_bh.fc1.weight[:, base_cols].copy_(old_bh.fc1.weight[:, base_cols])
+            if old_bh.num_label_probs > 1 and (old_bh.num_label_probs - 1) % 4 == 0:
+                old_n_ent = (old_bh.num_label_probs - 1) // 4
+                role_mean = (
+                    old_bh.fc1.weight[:, base_cols + 1 :]
+                    .reshape(old_bh.mlp_hidden, old_n_ent, 4)
+                    .mean(dim=1)
+                )
+                new_bh.fc1.weight[:, base_cols + 1 :].copy_(role_mean.repeat(1, len(labels_list)))
+            new_bh.fc1.bias.copy_(old_bh.fc1.bias)
+            new_bh.proj.weight.copy_(old_bh.proj.weight)
+            new_bh.proj.bias.copy_(old_bh.proj.bias)
+        model.boundary_head = new_bh
 
 
 def finetune(
@@ -104,7 +132,8 @@ def finetune(
     """Fine-tune Blot-PII on a JSONL dataset and save a ready-to-load Hugging Face checkpoint."""
     import torch
     import torch.nn.functional as F
-    from transformers import AutoModelForTokenClassification, AutoTokenizer
+    from transformers import AutoTokenizer
+    from .modeling_blot import BlotPIIForTokenClassification
 
     if policy not in ("strict_private", "broad_gdpr"):
         raise ValueError(f"policy must be 'strict_private' or 'broad_gdpr', got {policy!r}")
@@ -117,9 +146,8 @@ def finetune(
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
 
     tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir)
-    model = AutoModelForTokenClassification.from_pretrained(
+    model = BlotPIIForTokenClassification.from_pretrained(
         model_id_or_dir,
-        trust_remote_code=True,
         dtype=torch.bfloat16 if use_bf16 else torch.float32,
     ).to(device)
 

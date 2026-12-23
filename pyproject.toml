@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "blot-pii"
 version = "1.0.0"
-description = "Blot-PII: Dual-policy 607M multilingual PII and secret detection model with PyTorch, ONNX, and WebGPU support"
+description = "Blot-PII: Dual-policy 598M multilingual PII and secret detection model with PyTorch, ONNX, and WebGPU support"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"

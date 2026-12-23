@@ -68,7 +68,6 @@ class BlotPIIConfig(PretrainedConfig):
         use_char_morph: bool = True,
         char_morph_dim: int = 32,
         char_morph_hidden: int = 128,
-        char_morph_kernel_size: int = 5,
         char_morph_kernels: Optional[List[int]] = None,
         char_morph_post_norm_skip: bool = True,
         char_morph_dropout: float = 0.1,
@@ -78,11 +77,9 @@ class BlotPIIConfig(PretrainedConfig):
         use_doc_film: bool = True,
         doc_film_hidden: int = 128,
         doc_film_max_scale: float = 0.35,
-        use_doc_presence_head: bool = True,
         # Head A: strict private PII + CRF + char-boundary trim head
         classifier_dropout: float = 0.1,
         use_crf: bool = True,
-        crf_block_size: int = 64,
         crf_center_transitions: bool = True,
         use_char_trim_head: bool = True,
         max_char_trim_bins: int = 16,
@@ -93,16 +90,6 @@ class BlotPIIConfig(PretrainedConfig):
         use_broad_head: bool = True,
         broad_head_hidden: int = 256,
         use_broad_boundary_head: bool = True,
-        # Auxiliary token privacy head & second-stage span verifier
-        use_token_privacy_head: bool = True,
-        token_privacy_hidden: int = 128,
-        token_privacy_use_doc_and_broad: bool = True,
-        use_span_verifier: bool = True,
-        span_verifier_layers: int = 2,
-        span_verifier_dim: int = 512,
-        span_verifier_heads: int = 8,
-        span_verifier_max_k: int = 32,
-        span_verifier_det_dim: int = 16,
         # Label taxonomies
         entity_types: Optional[List[str]] = None,
         broad_entity_types: Optional[List[str]] = None,
@@ -133,6 +120,21 @@ class BlotPIIConfig(PretrainedConfig):
             id2label, label2id = default_id2label, default_label2id
 
         kwargs.pop("num_labels", None)
+        for _legacy_key in (
+            "char_morph_kernel_size",
+            "use_doc_presence_head",
+            "crf_block_size",
+            "use_token_privacy_head",
+            "token_privacy_hidden",
+            "token_privacy_use_doc_and_broad",
+            "use_span_verifier",
+            "span_verifier_layers",
+            "span_verifier_dim",
+            "span_verifier_heads",
+            "span_verifier_max_k",
+            "span_verifier_det_dim",
+        ):
+            kwargs.pop(_legacy_key, None)
         super().__init__(
             id2label=id2label,
             label2id=label2id,
@@ -160,7 +162,6 @@ class BlotPIIConfig(PretrainedConfig):
         self.use_char_morph = bool(use_char_morph)
         self.char_morph_dim = int(char_morph_dim)
         self.char_morph_hidden = int(char_morph_hidden)
-        self.char_morph_kernel_size = int(char_morph_kernel_size)
         self.char_morph_kernels = (
             [int(k) for k in char_morph_kernels] if char_morph_kernels is not None else [3, 5, 9]
         )
@@ -172,11 +173,9 @@ class BlotPIIConfig(PretrainedConfig):
         self.use_doc_film = bool(use_doc_film)
         self.doc_film_hidden = int(doc_film_hidden)
         self.doc_film_max_scale = float(doc_film_max_scale)
-        self.use_doc_presence_head = bool(use_doc_presence_head)
 
         self.classifier_dropout = float(classifier_dropout)
         self.use_crf = bool(use_crf)
-        self.crf_block_size = int(crf_block_size)
         self.crf_center_transitions = bool(crf_center_transitions)
         self.use_char_trim_head = bool(use_char_trim_head)
         self.max_char_trim_bins = int(max_char_trim_bins)
@@ -187,17 +186,6 @@ class BlotPIIConfig(PretrainedConfig):
         self.use_broad_head = bool(use_broad_head)
         self.broad_head_hidden = int(broad_head_hidden)
         self.use_broad_boundary_head = bool(use_broad_boundary_head)
-
-        self.use_token_privacy_head = bool(use_token_privacy_head)
-        self.token_privacy_hidden = int(token_privacy_hidden)
-        self.token_privacy_use_doc_and_broad = bool(token_privacy_use_doc_and_broad)
-
-        self.use_span_verifier = bool(use_span_verifier)
-        self.span_verifier_layers = int(span_verifier_layers)
-        self.span_verifier_dim = int(span_verifier_dim)
-        self.span_verifier_heads = int(span_verifier_heads)
-        self.span_verifier_max_k = int(span_verifier_max_k)
-        self.span_verifier_det_dim = int(span_verifier_det_dim)
 
     @property
     def broad_num_labels(self) -> int:

@@ -42,7 +42,8 @@ import transformers.utils.import_utils as tf_iu
 
 tf_iu._torchvision_available = False
 
-from transformers import AutoModelForTokenClassification, AutoTokenizer
+from transformers import AutoTokenizer
+from blot_pii import BlotPIIForTokenClassification
 
 
 class _BlotOnnxWrapper(nn.Module):
@@ -338,8 +339,8 @@ def main() -> None:
 
     print(f"Loading PyTorch Blot-PII from {model_dir} (FP32 for clean ONNX tracing)...")
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
-    pt_model = AutoModelForTokenClassification.from_pretrained(
-        str(model_dir), trust_remote_code=True, dtype=torch.float32
+    pt_model = BlotPIIForTokenClassification.from_pretrained(
+        str(model_dir), dtype=torch.float32
     ).eval()
 
     # 1. Export CRF sidecar
