@@ -430,16 +430,8 @@ python -m pytest tests/ -q
 
 ---
 
-## Credits & Citation
+## Credits
+
+Blot-PII was made by Ahmed Hatem.
 
 Built on Perplexity's open-weight bidirectional encoder [`perplexity-ai/pplx-embed-v1-0.6b`](https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b), and evaluated against open community benchmarks including PIIMB, PII-Zero, ScienceSoft PIIBench, RedactionBench, SPY, PIIBench-ZH, AI4Privacy, and CredData.
-
-```bibtex
-@misc{hatem2026blotpii,
-  author       = {Hatem, Ahmed},
-  title        = {Blot-PII: Dual-Policy Multilingual PII and Secret Detection},
-  year         = {2026},
-  publisher    = {Hugging Face},
-  howpublished = {\url{https://huggingface.co/ArabicAhmed/blot-pii}}
-}
-```
