@@ -8,719 +8,384 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/ort.all.min.js"></script>
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
   <style>
     :root {
-      --bg: #FAF8F4;
-      --surface: #F3EFE7;
-      --card: #FFFFFF;
-      --border: #E5DFD3;
-      --border-strong: #D4CCBC;
-      --ink: #1B1A17;
-      --muted: #5F5B52;
-      --subtle: #8A8478;
-      --sage: #DCE5D4;
-      --sage-soft: #EEF3E9;
-      --sage-border: #B8C9AB;
-      --accent: #274C2E;
-      --accent-hover: #1E3B23;
-      --warn-bg: #FEF6E6;
-      --warn-border: #F2D18F;
-      --warn-fg: #855208;
-      --radius: 12px;
-      --shadow: 0 1px 3px rgba(27, 26, 23, 0.05), 0 8px 24px rgba(27, 26, 23, 0.03);
+      color-scheme: dark;
+      --bg: #000;
+      --card: #101010;
+      --field: #080808;
+      --surface: #1b1b1b;
+      --line: #2c2c2c;
+      --edge: #404040;
+      --ink: #f4f4f4;
+      --muted: #adadad;
+      --dim: #999;
+      --error: #ff9188;
+      --mono: "JetBrains Mono", Consolas, monospace;
     }
-
     * { box-sizing: border-box; }
-
     body {
       margin: 0;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--ink);
-      line-height: 1.5;
+      font: 14px/1.55 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-
-    .container {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 24px 20px 56px;
-    }
-
-    /* Header */
-    .hero {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-
-    .hero-title-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #fff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 18px;
-      letter-spacing: -0.02em;
-      flex-shrink: 0;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 26px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-    }
-
-    .hero-sub {
-      margin: 6px 0 0;
-      color: var(--muted);
-      font-size: 14.5px;
-      max-width: 720px;
-    }
-
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--ink);
-    }
-
-    .pill-sage {
-      background: var(--sage);
-      border-color: var(--sage-border);
-      color: var(--accent);
-    }
-
-    .hero-links {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .link-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 13px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      color: var(--ink);
-      background: var(--card);
-      border: 1px solid var(--border);
-      transition: border-color 0.15s, background 0.15s;
-    }
-
-    .link-btn:hover {
-      border-color: var(--border-strong);
-      background: var(--surface);
-    }
-
-    /* Engine Status Bar */
-    .engine-bar {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-    }
-
-    .engine-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .status-group {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13.5px;
-      font-weight: 500;
-    }
-
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #D97706;
-      flex-shrink: 0;
-    }
-    .status-dot.ready { background: #16A34A; }
-    .status-dot.error { background: #DC2626; }
-    .status-dot.loading {
-      background: #2563EB;
-      animation: pulse 1.2s ease-in-out infinite;
-    }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-
-    .engine-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .progress-track {
-      height: 5px;
-      border-radius: 999px;
-      background: var(--surface);
-      overflow: hidden;
-      margin-top: 10px;
-      display: none;
-    }
-    .progress-track.active { display: block; }
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.18s ease;
-    }
-
-    /* Private Preview Auth Banner */
-    .auth-box {
-      display: none;
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 9px;
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-border);
-      color: var(--warn-fg);
-      font-size: 13px;
-    }
-    .auth-box.visible { display: block; }
-    .auth-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .auth-row input {
-      flex: 1;
-      min-width: 240px;
-      padding: 7px 11px;
-      border-radius: 7px;
-      border: 1px solid var(--warn-border);
-      background: #fff;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12.5px;
-    }
-
-    /* Tabs */
-    .tabs {
-      display: inline-flex;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-
+    .container { width: min(1152px, 94%); margin: 0 auto; padding: 28px 0 48px; }
+    button, input, textarea, select { font: inherit; color: inherit; accent-color: #ededed; }
+    button, select, a { touch-action: manipulation; }
+    button, select { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    button, a, select, textarea, input { transition: background-color .14s, border-color .14s, color .14s; }
+    :focus-visible { outline: 2px solid #eee; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    a { color: inherit; text-decoration: none; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 26px; font-weight: 650; letter-spacing: -.05em; line-height: 1.2; }
+    h2 { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+    h3 { font-size: 13px; font-weight: 550; }
+    code, pre, .mono, kbd { font-family: var(--mono); font-size: .92em; }
+    code { color: #e1e1e1; }
+    svg { display: block; flex: none; }
+    .row, .inline { display: flex; align-items: center; gap: 10px; }
+    .row { justify-content: space-between; }
+    .brand { gap: 12px; }
+    .model-meta { color: var(--dim); font-size: 12px; font-weight: 450; padding-left: 14px; border-left: 1px solid var(--edge); }
+    .intro { margin: 9px 0 0; color: var(--muted); }
+    .tabs { border-bottom: 1px solid var(--line); margin: 18px 0; gap: 26px; }
+    .tab-btn, .local-note { display: inline-flex; gap: 8px; align-items: center; }
     .tab-btn {
-      border: none;
+      padding: 11px 0 13px;
+      border: 0;
+      margin-bottom: -1px;
+      border-bottom: 2px solid transparent;
       background: transparent;
-      color: var(--muted);
-      font-family: inherit;
       font-size: 13.5px;
-      font-weight: 600;
-      padding: 8px 16px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      font-weight: 550;
+      color: var(--muted);
     }
-
-    .tab-btn.active {
-      background: var(--card);
-      color: var(--ink);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-
+    .tab-btn:hover, .tab-btn.active { color: #fff; }
+    .tab-btn.active { border-color: #fff; }
+    .local-note { color: var(--muted); margin-left: auto; font-size: 12.5px; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
-
-    /* Playground Grid */
-    .play-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-      gap: 18px;
-      align-items: start;
-    }
-
-    @media (max-width: 900px) {
-      .play-grid { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      box-shadow: var(--shadow);
-    }
-
-    .card-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    textarea {
-      width: 100%;
-      min-height: 155px;
-      resize: vertical;
-      padding: 12px 14px;
-      border-radius: 9px;
-      border: 1px solid var(--border-strong);
-      background: #FFFEFC;
-      font-family: inherit;
-      font-size: 14.5px;
-      line-height: 1.55;
-      color: var(--ink);
-      outline: none;
-      transition: border-color 0.15s;
-    }
-    textarea:focus { border-color: var(--accent); }
-
-    .controls-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 14px;
-    }
-    @media (max-width: 560px) {
-      .controls-grid { grid-template-columns: 1fr; }
-    }
-
-    .field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-
-    select, input[type="range"] {
-      width: 100%;
-    }
-
-    select {
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: #fff;
-      font-family: inherit;
-      font-size: 13px;
-      color: var(--ink);
-    }
-
-    .btn-primary {
+    .btn-primary, .btn-secondary, .ex-chip {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 10px 18px;
-      border: none;
-      border-radius: 9px;
-      background: var(--accent);
-      color: #fff;
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, opacity 0.15s;
-    }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 7px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: var(--card);
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-secondary:hover { background: var(--surface); }
-
-    .action-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    /* Example Chips */
-    .examples-wrap {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-    }
-
-    .examples-grid {
-      display: flex;
-      flex-wrap: wrap;
       gap: 7px;
-    }
-
-    .ex-chip {
-      padding: 6px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .ex-chip:hover {
-      border-color: var(--sage-border);
-      background: var(--sage-soft);
-    }
-
-    /* Output Visuals */
-    .metrics-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 12px;
-      border-radius: 9px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-bottom: 14px;
-    }
-    .metrics-bar strong { color: var(--ink); }
-    .metrics-bar code {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12px;
-      background: rgba(27, 26, 23, 0.06);
-      padding: 1px 5px;
-      border-radius: 4px;
-      color: var(--ink);
-    }
-
-    .highlight-canvas {
-      min-height: 112px;
-      padding: 14px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: #FFFEFC;
-      font-size: 14.5px;
-      line-height: 1.85;
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin-bottom: 14px;
-    }
-
-    .ent-mark {
-      display: inline;
-      padding: 2px 5px;
-      border-radius: 5px;
-      border: 1px solid transparent;
-      font-weight: 500;
-    }
-    .ent-tag {
-      display: inline-block;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      padding: 1px 4px;
-      margin-left: 4px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.72);
-      vertical-align: 1px;
-    }
-
-    .redacted-box {
-      padding: 12px 14px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12.8px;
-      line-height: 1.6;
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin-bottom: 14px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
+      min-height: 36px;
+      padding: 7px 12px;
+      border: 1px solid var(--edge);
+      border-radius: 7px;
+      background: transparent;
       font-size: 13px;
+      font-weight: 520;
+      line-height: 1.4;
     }
-    th, td {
-      text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
+    .btn-secondary:hover:not(:disabled), .btn-secondary[aria-expanded=true], .ex-chip:hover {
+      background: #222;
+      border-color: #555;
+      color: white;
     }
-    th {
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      background: var(--surface);
-    }
-    td.mono {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12.2px;
-    }
-    .empty-state {
-      color: var(--muted);
-      font-size: 13px;
-      padding: 10px 2px;
-    }
-
-    /* Benchmarks Tab */
-    .bench-img-wrap {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      box-shadow: var(--shadow);
-      margin-bottom: 20px;
-      text-align: center;
-    }
-    .bench-img-wrap img {
-      max-width: 100%;
-      height: auto;
-      border-radius: 8px;
-      display: block;
-      margin: 0 auto;
-    }
-
-    .bench-table-wrap {
-      overflow-x: auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
-    }
-
-    .bench-table th, .bench-table td {
-      padding: 12px 14px;
-      vertical-align: top;
-    }
-    .bench-table .col-blot {
-      background: var(--sage-soft);
-      border-left: 2px solid var(--sage-border);
-      border-right: 2px solid var(--sage-border);
-    }
-    .bench-table th.col-blot {
-      background: var(--sage);
-      color: var(--accent);
-    }
-    .score-win {
-      font-weight: 700;
-      color: var(--accent);
-      font-size: 14.5px;
-    }
-    .bench-table .col-broad {
-      background: #E8EEF5;
-      border-right: 2px solid #C6D3E3;
-    }
-    .bench-table th.col-broad {
-      background: #D3DCE8;
-      color: #18293D;
-    }
-    .score-win-broad {
-      font-weight: 700;
-      color: #18293D;
-      font-size: 14.5px;
-    }
-    .score-sub {
-      display: block;
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .callout {
-      padding: 14px 16px;
-      border-radius: var(--radius);
-      background: var(--sage-soft);
-      border: 1px solid var(--sage-border);
-      color: var(--ink);
-      font-size: 13.8px;
-      margin-bottom: 16px;
-    }
-
-    details.honest-gaps {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      font-size: 13.5px;
-    }
-    details.honest-gaps summary {
+    .btn-primary, .code-tab-btn[aria-pressed=true] {
+      color: #080808;
+      background: #efefef;
       font-weight: 600;
-      cursor: pointer;
+      border-color: transparent;
     }
-
-    /* Code Tab */
-    .code-tabs {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
+    .btn-primary:hover:not(:disabled) { background: #fff; }
+    .btn-primary:disabled, .btn-secondary:disabled { background: #292929; color: #a9a9a9; border-color: transparent; }
+    .btn-primary { min-height: 38px; padding: 8px 16px; }
+    .card, .engine-bar, .bench-table-wrap {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-width: 0;
     }
-    pre.code-block {
-      margin: 0;
-      padding: 16px;
-      border-radius: 10px;
-      background: #1B1A17;
-      color: #F4F1EA;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12.8px;
-      line-height: 1.58;
-      overflow-x: auto;
+    .card { padding: 20px; }
+    .engine-bar { margin-bottom: 16px; padding: 15px 19px; }
+    .engine-top { display: flex; align-items: center; gap: 12px; }
+    .engine-info { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .status-group { font-weight: 550; font-size: 13.5px; gap: 9px; }
+    .status-dot { background: #bbb; height: 8px; width: 8px; border-radius: 50%; flex: none; }
+    .status-dot.private { background: #e3b165; }
+    .status-dot.ready { background: #84cda0; }
+    .status-dot.error { background: var(--error); }
+    .status-dot.loading { animation: pulse 1.25s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .35; } }
+    .auth-hint { display: none; color: var(--muted); font-size: 12.5px; margin: 3px 0 0 17px; }
+    .engine-top:has(.auth-box.visible) .auth-hint { display: block; }
+    .auth-box { display: none; }
+    .auth-box.visible { display: flex; gap: 8px; flex: 0 1 435px; }
+    #hfTokenInput { min-width: 0; flex: 1; font: 13px var(--mono); }
+    ::placeholder { color: var(--dim); opacity: 1; }
+    #runtimeBtn { min-height: 38px; }
+    .engine-controls { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+    #runtimeSelect { width: auto; max-width: 100%; }
+    #clearCacheBtn { margin-left: auto; }
+    .progress-track { display: none; height: 3px; background: var(--edge); margin-top: 12px; }
+    .progress-track.active { display: block; }
+    .progress-fill { height: 100%; background: #eee; width: 0; transition: width .2s; }
+    .play-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; }
+    .card-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 13px; }
+    .counter, .shortcut, .small { font-size: 12px; color: var(--dim); }
+    .counter { font-variant-numeric: tabular-nums; }
+    textarea, select, input[type=password] {
+      width: 100%;
+      background-color: var(--field);
+      border: 1px solid var(--edge);
+      padding: 8px 11px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    textarea { resize: vertical; display: block; padding: 14px; min-height: 145px; font-size: 14.5px; line-height: 1.65; }
+    textarea:hover, select:hover, input[type=password]:hover { border-color: #686868; }
+    textarea:focus, select:focus, input[type=password]:focus { border-color: #c6c6c6; outline: 1px solid #c6c6c6; outline-offset: 0; }
+    .controls-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 16px; margin: 17px 0; }
+    .field label, .engine-controls label { display: block; font-size: 12.5px; font-weight: 500; color: #c3c3c3; }
+    .field label { margin-bottom: 6px; }
+    .field select { height: 38px; text-overflow: ellipsis; }
+    #threshVal { float: right; color: var(--ink); font: 12px/19px var(--mono); }
+    input[type=range] { width: 100%; display: block; height: 38px; cursor: pointer; margin: 0; }
+    .shortcut { gap: 4px; }
+    kbd { border: 1px solid var(--edge); color: var(--muted); padding: 1px 5px; border-radius: 4px; }
+    .examples-wrap { border-top: 1px solid var(--line); margin-top: 19px; padding-top: 15px; }
+    .examples-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .ex-chip { min-height: 31px; padding: 6px 10px; border-color: #373737; font-size: 12px; color: #cdcdcd; font-weight: 450; }
+    .output { display: flex; flex-direction: column; }
+    .output:has(#results[hidden]) { align-self: stretch; }
+    .empty-result { display: grid; flex: 1; justify-items: center; align-content: center; padding: 36px 4px 64px; text-align: center; }
+    .empty-result svg { margin-bottom: 19px; }
+    .empty-result strong { font-size: 15px; font-weight: 550; }
+    .empty-result p { color: var(--muted); margin-top: 6px; font-size: 13px; max-width: 32ch; }
+    .metrics-bar { color: var(--muted); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+    .metrics-bar:not(:empty) { margin-top: 6px; }
+    .metrics-bar strong { color: var(--ink); font-weight: 550; }
+    .metrics-bar code { font-size: 11.5px; color: #c9c9c9; }
+    .metrics-bar .error { color: var(--error); }
+    #results .card-label { margin: 16px 0 9px; }
+    #results .btn-secondary { font-size: 12px; padding: 4px 8px; min-height: 28px; }
+    .highlight-canvas, .redacted-box {
+      padding: 13px 14px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--field);
+      font-size: 14px;
+      line-height: 2;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .redacted-box { font: 13px/1.75 var(--mono); }
+    .ent-mark {
+      --tone: #dedede;
+      padding: 2px 4px;
+      color: var(--tone);
+      background: color-mix(in srgb, var(--tone) 15%, #090909);
+      border-radius: 4px;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+    .ent-mark[data-type="private_person"] { --tone: #ffb9aa; }
+    .ent-mark[data-type="private_email"] { --tone: #9acfff; }
+    .ent-mark[data-type="private_phone"] { --tone: #95dfb4; }
+    .ent-mark[data-type="private_address"] { --tone: #f3d485; }
+    .ent-mark[data-type="private_date"] { --tone: #b7d8db; }
+    .ent-mark[data-type="account_number"] { --tone: #ffc093; }
+    .ent-mark[data-type="private_url"] { --tone: #a4e4ef; }
+    .ent-mark[data-type="secret"] { --tone: #ff958b; }
+    .ent-mark[data-type="organization"] { --tone: #c6d4fa; }
+    .ent-mark[data-type="location"] { --tone: #85e4d5; }
+    .ent-mark[data-type="public_person"] { --tone: #edc597; }
+    .ent-mark[data-type="role_title"] { --tone: #d6dee5; }
+    .ent-mark[data-type="quasi_id"] { --tone: #d6e198; }
+    .ent-mark[data-type="public_date"] { --tone: #d4c6aa; }
+    .ent-tag { font: 10px var(--mono); margin-left: 5px; text-transform: uppercase; white-space: nowrap; }
+    .table-scroll, .bench-table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 8px; vertical-align: top; }
+    th { background: var(--surface); font-size: 12px; font-weight: 550; color: #cfcfcf; }
+    td { border-top: 1px solid var(--line); }
+    td.mono { overflow-wrap: anywhere; }
+    #results td:first-child { white-space: nowrap; font-size: 12px; }
+    #results td:nth-child(n+3) { white-space: nowrap; }
+    .empty-state { color: var(--muted); font-size: 13px; }
+    .bench-head { margin: 24px 0 14px; }
+    .bench-table-wrap { margin-bottom: 18px; }
+    .bench-table { min-width: 900px; font-variant-numeric: tabular-nums; }
+    .bench-table th, .bench-table td { padding: 14px; }
+    .bench-table .col-blot, .bench-table .col-broad { background: #1e1e1e; }
+    .bench-table th:is(.col-blot,.col-broad) { background: #2a2a2a; color: white; }
+    .bench-table td:not(:first-child) { color: #c2c2c2; }
+    .score-win, .score-win-broad, .bench-table strong { color: #fff; font-weight: 650; }
+    .score-sub { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .callout, .notes { color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+    .callout { margin-bottom: 18px; }
+    .callout strong, .notes strong, .notes h2 { color: var(--ink); }
+    .notes ul { margin: 8px 0 0; padding-left: 20px; }
+    .notes li + li { margin-top: 9px; }
+    .code-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    #copyCodeBtn { margin-left: auto; }
+    .code-block { background: var(--field); margin: 0; border: 1px solid var(--line); border-radius: 7px; padding: 16px; line-height: 1.75; overflow: auto; }
+    @media (max-width: 1000px) {
+      .engine-top { flex-wrap: wrap; }
+      .auth-box.visible { order: 3; flex-basis: 100%; }
+      .card { padding: 16px; }
+      .controls-grid { gap: 14px 10px; }
+    }
+    @media (max-width: 850px) {
+      .container { width: min(690px,93%); padding-top: 20px; }
+      .play-grid { grid-template-columns: minmax(0,1fr); }
+      .engine-bar { padding: 14px 16px; }
+      .local-note { font-size: 12px; }
+      .empty-result { padding: 24px 0 44px; }
+    }
+    @media (max-width: 660px) {
+      .container { width: auto; margin: 0 14px; }
+      .brand { gap: 9px; }
+      .brand svg { width: 28px; height: 28px; }
+      h1 { font-size: 22px; }
+      .intro { font-size: 13px; }
+      .model-meta, .shortcut, .tabs .local-note, .model-link span { display: none; }
+      .tabs { gap: 0; justify-content: space-between; margin: 10px 0 14px; }
+      .tab-btn { font-size: 13px; gap: 5px; }
+      .engine-top { column-gap: 8px; }
+      .engine-info { flex: 1 1 0; }
+      .auth-box.visible { flex-wrap: wrap; }
+      .auth-hint { margin-left: 0; }
+      #hfTokenInput { flex-basis: 160px; }
+      .btn-primary, .btn-secondary { padding: 8px 10px; }
+      #connectTokenBtn, #runBtn { flex: 1 0 auto; }
+      #runtimeSelect { width: 100%; }
+      #runtimeBtn { font-size: 12px; }
+      .btn-primary, select, #hfTokenInput { min-height: 40px; }
+      #hfTokenInput, textarea, .field select, #runtimeSelect { font-size: 16px; }
+      .field select { padding: 7px; }
+      textarea { min-height: 181px; }
+      .code-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+      #copyCodeBtn { margin: 0; }
+      .bench-table :is(td,th):first-child { position: sticky; left: 0; background: var(--card); width: 145px; }
+      .bench-table th:first-child { background: var(--surface); }
+      .bench-table td, .bench-table th { padding: 10px; }
+      .ex-chip { min-height: 36px; }
+    }
+    @media (max-width: 500px) {
+      .controls-grid { grid-template-columns: 1fr; }
+      .card, .engine-bar { padding: 14px; }
+      .tab-btn svg { display: none; }
+      .model-link { font-size: 12px; }
+      .engine-controls { gap: 6px; }
+      .engine-controls .btn-secondary { font-size: 12px; }
+    }
+    @media (max-width: 360px) {
+      .engine-controls .btn-secondary { width: 100%; }
+      .auth-box.visible { flex-direction: column; }
+      #hfTokenInput { flex-basis: auto; }
+      .code-tabs { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- Hero -->
-    <header class="hero">
-      <div>
-        <div class="hero-title-row">
-          <div class="brand-icon">B</div>
+    <header>
+      <div class="row">
+        <div class="inline brand">
+          <svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="0" y="0" width="32" height="32" rx="7" fill="#f4f4f4"/>
+            <path fill="#080808" d="M6 7h14v4H6zm0 7h20v4H6zm0 7h16v4H6z"/>
+          </svg>
           <h1>Blot-PII</h1>
-          <span class="pill pill-sage">598M · Apache 2.0</span>
-          <span class="pill">100% In-Browser · Zero Server Upload</span>
+          <span class="model-meta">598M parameters &nbsp;·&nbsp; Apache 2.0</span>
         </div>
-        <p class="hero-sub">
-          Open-weight multilingual PII and secret detection with switchable Strict Private and Broad GDPR policies. Runs locally on your device via WebGPU or CPU WASM.
-        </p>
+        <a class="btn-secondary model-link" href="https://huggingface.co/ArabicAhmed/blot-pii" target="_blank" rel="noopener">
+          Model card<span>&amp; weights</span>
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+        </a>
       </div>
-      <div class="hero-links">
-        <a class="link-btn" href="https://huggingface.co/ArabicAhmed/blot-pii" target="_blank" rel="noopener">Model Card &amp; Weights ↗</a>
-      </div>
+      <p class="intro">Detect and redact personal information and secrets in 11 languages, directly in your browser.</p>
     </header>
 
-    <!-- Model Runtime Status & Loader -->
-    <section class="engine-bar">
-      <div class="engine-top">
-        <div class="status-group">
-          <span id="statusDot" class="status-dot"></span>
-          <span id="statusText">Initializing browser runtime...</span>
+    <nav class="tabs inline" aria-label="Demo views">
+      <button class="tab-btn active" data-tab="playground" aria-controls="tab-playground" aria-pressed="true" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.4" fill="none" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M8 2v12M3.5 5.7H6m-2.5 2.7H6"/></svg>
+        Playground
+      </button>
+      <button class="tab-btn" data-tab="benchmarks" aria-controls="tab-benchmarks" aria-pressed="false" type="button">
+        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 13V9m5 4V3m5 10V6"/></svg>
+        Benchmarks
+      </button>
+      <button class="tab-btn" data-tab="quickstart" aria-controls="tab-quickstart" aria-pressed="false" type="button">
+        <svg width="17" height="16" viewBox="0 0 18 16" stroke="currentColor" stroke-width="1.4" fill="none" aria-hidden="true"><path d="m5.5 4-4 4 4 4m7-8 4 4-4 4m-2-10-3 12"/></svg>
+        Quickstart
+      </button>
+      <span class="local-note">
+        <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.4" fill="none" aria-hidden="true"><rect x="2.5" y="7" width="11" height="7.5" rx="1.6"/><path d="M5 7V4.5a3 3 0 0 1 6 0V7M8 10v2"/></svg>
+        Your text stays on this device
+      </span>
+    </nav>
+
+    <section id="tab-playground" class="tab-panel active">
+      <section class="engine-bar" aria-label="Model access and runtime">
+        <div class="engine-top">
+          <div class="engine-info">
+            <div class="status-group inline" role="status">
+              <span id="statusDot" class="status-dot"></span>
+              <span id="statusText">Starting browser runtime…</span>
+            </div>
+            <p class="auth-hint" id="tokenHint">Use a Hugging Face read token. It stays in memory on this page.</p>
+          </div>
+          <div id="authBox" class="auth-box">
+            <input id="hfTokenInput" type="password" aria-label="Hugging Face read token" aria-describedby="tokenHint" placeholder="hf_…" autocomplete="off" />
+            <button id="connectTokenBtn" class="btn-primary" type="button">Connect &amp; load</button>
+          </div>
+          <button type="button" id="runtimeBtn" class="btn-secondary" aria-controls="runtimeControls" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" fill="none" aria-hidden="true"><path d="M1 4.5h2m4 0h8M1 11.5h8m4 0h2"/><circle cx="5" cy="4.5" r="2"/><circle cx="11" cy="11.5" r="2"/></svg>
+            Runtime
+          </button>
         </div>
-        <div class="engine-controls">
-          <select id="runtimeSelect" style="width:auto; padding:6px 10px; font-size:12.5px;" title="ONNX Runtime Web Backend">
-            <option value="auto">Auto (WebGPU Q4F16 → CPU WASM Q4)</option>
+        <div id="runtimeControls" class="engine-controls inline" hidden>
+          <label for="runtimeSelect">ONNX backend</label>
+          <select id="runtimeSelect">
+            <option value="auto">Auto (WebGPU → CPU)</option>
             <option value="webgpu">WebGPU · Q4F16 (544 MiB)</option>
             <option value="wasm">CPU WASM · Q4 (377 MiB)</option>
           </select>
-          <button id="reloadModelBtn" class="btn-secondary" type="button">Load / Switch Runtime</button>
-          <button id="clearCacheBtn" class="btn-secondary" type="button" title="Clear browser Cache API weights">Clear Cache</button>
+          <button id="reloadModelBtn" class="btn-secondary" type="button">Load / switch runtime</button>
+          <button id="clearCacheBtn" class="btn-secondary" type="button" title="Clear model weights from this browser’s cache">Clear cache</button>
         </div>
-      </div>
-      <div id="progressTrack" class="progress-track">
-        <div id="progressFill" class="progress-fill"></div>
-      </div>
+        <div id="progressTrack" class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      </section>
 
-      <!-- Private Preview Auth Prompt (only shown while model repo is private and unauthorized) -->
-      <div id="authBox" class="auth-box">
-        <strong>Private Preview Repo:</strong> <code>ArabicAhmed/blot-pii</code> is currently private on Hugging Face. Enter a Hugging Face <strong>read token</strong> to download the ONNX weights directly into your browser (kept in memory for this page only).
-        <div class="auth-row">
-          <input id="hfTokenInput" type="password" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
-          <button id="connectTokenBtn" class="btn-primary" type="button" style="padding:7px 14px; font-size:13px;">Connect &amp; Load Model</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Main Navigation Tabs -->
-    <nav class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="playground" type="button">Live Redaction Playground</button>
-      <button class="tab-btn" data-tab="benchmarks" type="button">Benchmarks</button>
-      <button class="tab-btn" data-tab="quickstart" type="button">Quickstart Code</button>
-    </nav>
-
-    <!-- TAB 1: Playground -->
-    <section id="tab-playground" class="tab-panel active">
       <div class="play-grid">
-        <!-- Left: Input & Controls -->
         <div class="card">
           <div class="card-label">
-            <span>Input Text</span>
-            <span style="font-weight:500; text-transform:none; letter-spacing:0;">Ctrl + Enter to run</span>
+            <h2><label for="inputText">Input text</label></h2>
+            <span id="charCount" class="counter"></span>
           </div>
-          <textarea id="inputText" spellcheck="false">Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com or +1-415-829-3301, 742 Market Street, Apt 4B. Billing account #4532-8910-2231-4455 at Mercy General Hospital.</textarea>
-
+          <textarea id="inputText" placeholder="Paste or type text here…" spellcheck="false">Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com or +1-415-829-3301, 742 Market Street, Apt 4B. Billing account #4532-8910-2231-4455 at Mercy General Hospital.</textarea>
           <div class="controls-grid">
             <div class="field">
-              <label for="policySelect">Detection Policy</label>
+              <label for="policySelect">Detection policy</label>
               <select id="policySelect">
                 <option value="strict_private">Strict Private (8 classes)</option>
                 <option value="broad_gdpr">Broad GDPR (14 classes)</option>
               </select>
             </div>
             <div class="field">
-              <label for="opSelect">Operating Point</label>
+              <label for="opSelect">Operating point</label>
               <select id="opSelect">
-                <option value="default">default (balanced)</option>
-                <option value="high_precision">high_precision (fewer false alarms)</option>
-                <option value="high_recall">high_recall (higher recall)</option>
+                <option value="default">Balanced</option>
+                <option value="high_precision">High precision</option>
+                <option value="high_recall">High recall</option>
               </select>
             </div>
             <div class="field">
-              <label for="maskSelect">Redaction Mask Style</label>
+              <label for="maskSelect">Mask style</label>
               <select id="maskSelect">
                 <option value="[LABEL]">[PRIVATE_PERSON]</option>
                 <option value="███">██████████</option>
@@ -728,71 +393,66 @@
               </select>
             </div>
             <div class="field">
-              <label for="threshRange">Confidence Threshold: <span id="threshVal">0.00</span></label>
+              <label for="threshRange">Confidence threshold <span id="threshVal">0.00</span></label>
               <input id="threshRange" type="range" min="0" max="0.95" step="0.05" value="0" />
             </div>
           </div>
-
-          <div class="action-row">
-            <span style="font-size:12px; color:var(--muted);">Exact BIOES CRF + 16-bin boundary trimming</span>
-            <button id="runBtn" class="btn-primary" type="button" disabled>Detect &amp; Redact</button>
+          <div class="row">
+            <button id="runBtn" class="btn-primary" type="button" disabled>Detect &amp; redact</button>
+            <span class="shortcut inline"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
           </div>
-
           <div class="examples-wrap">
-            <div class="card-label" style="margin-bottom:8px;"><span>Curated Scenarios (Click to Test)</span></div>
+            <h3>Try an example</h3>
             <div class="examples-grid" id="examplesGrid"></div>
           </div>
         </div>
-
-        <!-- Right: Output Visuals -->
-        <div class="card">
-          <div id="metricsBar" class="metrics-bar">
-            <span>Waiting for ONNX model to finish loading...</span>
+        <div class="card output">
+          <h2>Results</h2>
+          <div class="empty-result" id="emptyResult">
+            <svg width="92" height="78" viewBox="0 0 92 78" fill="none" aria-hidden="true">
+              <rect x="16" y="12" width="47" height="58" rx="5" transform="rotate(-12 16 12)" fill="#171717" stroke="#3e3e3e"/>
+              <rect x="28" y="11" width="48" height="59" rx="5" fill="#202020" stroke="#626262"/>
+              <path stroke="#787878" stroke-width="2" d="M36 23h17m-17 9h6m20 0h6M36 40h32M36 48h12m16 0h4M36 56h22"/>
+              <path stroke="#cecece" stroke-width="5" d="M44 32h15m-9 16h12"/>
+            </svg>
+            <strong>Waiting for the model</strong>
+            <p>Detected entities and redacted text will appear here.</p>
           </div>
-
-          <div class="card-label"><span>Detected Entities (Inline Highlight)</span></div>
-          <div id="highlightCanvas" class="highlight-canvas"></div>
-
-          <div class="card-label">
-            <span>Redacted Text</span>
-            <button id="copyRedactedBtn" class="btn-secondary" type="button" style="padding:4px 9px; font-size:11.5px;">Copy</button>
-          </div>
-          <div id="redactedBox" class="redacted-box"></div>
-
-          <div class="card-label">
-            <span>Structured Span Output</span>
-            <button id="copyJsonBtn" class="btn-secondary" type="button" style="padding:4px 9px; font-size:11.5px;">Copy JSON</button>
-          </div>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Entity</th>
-                  <th>Span Text</th>
-                  <th>Chars</th>
-                  <th>Confidence</th>
-                </tr>
-              </thead>
-              <tbody id="spansTableBody">
-                <tr><td colspan="4" class="empty-state">No spans decoded yet.</td></tr>
-              </tbody>
-            </table>
+          <div id="metricsBar" class="metrics-bar" role="status"></div>
+          <div id="results" hidden>
+            <div class="card-label"><h3>Detected entities</h3></div>
+            <div id="highlightCanvas" class="highlight-canvas"></div>
+            <div class="card-label">
+              <h3>Redacted text</h3>
+              <button id="copyRedactedBtn" class="btn-secondary" type="button">Copy</button>
+            </div>
+            <div id="redactedBox" class="redacted-box"></div>
+            <div class="card-label">
+              <h3>Entity details</h3>
+              <button id="copyJsonBtn" class="btn-secondary" type="button">Copy JSON</button>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Entity details">
+              <table>
+                <thead><tr><th>Entity</th><th>Span text</th><th>Chars</th><th>Confidence</th></tr></thead>
+                <tbody id="spansTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: Benchmarks -->
-    <section id="tab-benchmarks" class="tab-panel">
-      <div class="bench-img-wrap">
-        <img src="./assets/benchmarks.png?v=1.0.1" alt="Blot-PII dual-policy benchmark comparison" />
-      </div>
 
+    <section id="tab-benchmarks" class="tab-panel">
+      <div class="row bench-head">
+        <h2>Benchmark results</h2>
+        <a class="btn-secondary" href="./assets/benchmarks.png?v=1.0.1" target="_blank" rel="noopener">Original chart ↗</a>
+      </div>
       <div class="callout">
         <strong>Dual-policy evaluation:</strong> PII-Zero uses a 0.5 confidence threshold to match the benchmark. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. Other Blot-PII results use default decoding without regex or checksum filters. Because PII benchmarks define scope differently, both <code>strict_private</code> (8 classes) and <code>broad_gdpr</code> (14 classes) are reported side by side from the same checkpoint.
       </div>
 
-      <div class="bench-table-wrap">
+      <div class="bench-table-wrap" tabindex="0" role="region" aria-label="Benchmark comparison">
         <table class="bench-table">
           <thead>
             <tr>
@@ -871,9 +531,9 @@
         </table>
       </div>
 
-      <div class="card" style="font-size:13.5px; color:var(--muted);">
-        <div class="card-label" style="margin-bottom:8px;"><span>Evaluation Notes</span></div>
-        <ul style="margin:6px 0 0; padding-left:20px; line-height:1.65;">
+      <div class="card notes">
+        <h2>Evaluation notes</h2>
+        <ul>
           <li><strong>Choosing a policy:</strong> In production, each pipeline runs one policy. <code>strict_private</code> targets personal identifiers and secrets while preserving public context (<code>PII-Zero</code>, <code>RedactionBench</code>); <code>broad_gdpr</code> adds organizations, locations, job titles, and public figures for broader anonymization schemas (<code>PIIMB</code>, <code>ScienceSoft PIIBench</code>).</li>
           <li><strong>Operating points:</strong> Switching <code>broad_gdpr</code> to <code>broad_high_recall</code> reaches 85.3% Avg F2 on PIIMB; switching <code>strict_private</code> to <code>high_precision</code> lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 confidence threshold).</li>
           <li><strong>Benchmark details &amp; trade-offs:</strong> ScienceSoft PIIBench shows raw all-class scores (OpenAI Privacy Filter evaluated locally on the same harness; restricting predictions to PIIBench's 5 target classes yields 86.7% for Blot-PII Broad and 77.7% for ScienceSoft's 5-class encoder). RedactionBench compares dedicated open-weight PII models (multi-step frontier LLM agents reach up to 83.2%). Recall is lower on unprefixed codebase secrets (CredData 38.3% span F1) and raw terminal logs or code segments.</li>
@@ -886,10 +546,10 @@
     <section id="tab-quickstart" class="tab-panel">
       <div class="card">
         <div class="code-tabs">
-          <button class="btn-secondary code-tab-btn" data-lang="pytorch" type="button" style="background:var(--sage); border-color:var(--sage-border);">PyTorch (Transformers)</button>
+          <button class="btn-secondary code-tab-btn" data-lang="pytorch" type="button">PyTorch (Transformers)</button>
           <button class="btn-secondary code-tab-btn" data-lang="onnx_py" type="button">ONNX Runtime (Python CPU)</button>
           <button class="btn-secondary code-tab-btn" data-lang="webgpu" type="button">Browser / WebGPU (JS)</button>
-          <button id="copyCodeBtn" class="btn-secondary" type="button" style="margin-left:auto;">Copy Snippet</button>
+          <button id="copyCodeBtn" class="btn-secondary" type="button">Copy snippet</button>
         </div>
         <pre id="codeBlock" class="code-block"></pre>
       </div>
@@ -899,44 +559,43 @@
   <script type="module">
     import {
       BlotBrowserEngine,
-      ENTITY_META,
-      MODEL_REPO_ID, MODEL_URL, CACHE_NAME,
+      MODEL_URL, CACHE_NAME,
       redactText,
     } from "./blot_engine.js?v=1.0.1";
 
     const EXAMPLES = [
       {
-        title: "Clinical Patient Note (Strict)",
+        title: "Clinical note",
         policy: "strict_private",
         op: "default",
         text: "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com or +1-415-829-3301, 742 Market Street, Apt 4B. Billing account #4532-8910-2231-4455 at Mercy General Hospital.",
       },
       {
-        title: "Public Decoy (Strict → 0 FPs)",
+        title: "Public figures · Strict",
         policy: "strict_private",
         op: "default",
         text: "Barack Obama met with executives from Google and Microsoft in Paris on July 14, 2015 to discuss open standards.",
       },
       {
-        title: "Public Decoy (Broad → 6 Spans)",
+        title: "Public figures · Broad",
         policy: "broad_gdpr",
         op: "default",
         text: "Barack Obama met with executives from Google and Microsoft in Paris on July 14, 2015 to discuss open standards.",
       },
       {
-        title: "API & Cloud Secrets",
+        title: "API keys",
         policy: "strict_private",
         op: "default",
         text: "# Deployment config — Owner: David Miller (dmiller@northstar.io)\nexport GITHUB_TOKEN=ghp_" + "9xK2mP7qL4vR8nW1zT6yB3cD5fH0jK2mN4pQ\nexport STRIPE_LIVE_KEY=sk_live_" + "51N9xK2mP7qL4vR8nW1zT6yB3c",
       },
       {
-        title: "Multilingual (Chinese + Arabic)",
+        title: "Chinese & Arabic",
         policy: "strict_private",
         op: "default",
         text: "联系人张伟，手机13812345678，住址北京市朝阳区建国路88号。\nالاسم: أحمد محمد، البريد الإلكتروني: ahmed.h@gmail.com",
       },
       {
-        title: "RFC-2606 Placeholder (0 FPs)",
+        title: "Placeholders",
         policy: "strict_private",
         op: "default",
         text: "My name is Alice Smith and my email is alice.smith@example.org (test phone: 555-0199).",
@@ -1036,25 +695,23 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
       for (const sp of ordered) {
         if (sp.start < cursor) continue;
         html += escapeHtml(rawText.slice(cursor, sp.start));
-        const meta = ENTITY_META[sp.label] || { bg: "#E5E7EB", fg: "#111827", border: "#9CA3AF" };
         const tip = `${sp.label} · ${(sp.score * 100).toFixed(1)}% · [${sp.start}:${sp.end}]`;
-        html += `<mark class="ent-mark" style="background:${meta.bg}; color:${meta.fg}; border-color:${meta.border};" title="${escapeHtml(tip)}">${escapeHtml(rawText.slice(sp.start, sp.end))}<span class="ent-tag">${escapeHtml(sp.label)}</span></mark>`;
+        html += `<mark class="ent-mark" data-type="${escapeHtml(sp.label)}" title="${escapeHtml(tip)}">${escapeHtml(rawText.slice(sp.start, sp.end))}<span class="ent-tag">${escapeHtml(sp.label)}</span></mark>`;
         cursor = sp.end;
       }
       html += escapeHtml(rawText.slice(cursor));
-      return html || '<span class="empty-state">Enter text above to detect PII &amp; secrets.</span>';
+      return html || '<span class="empty-state">Enter text to detect personal information and secrets.</span>';
     }
 
     function renderTable(spans) {
       const tbody = $("spansTableBody");
       if (!spans.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">0 entities detected — clean / decoy-safe text.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No entities detected at these settings.</td></tr>';
         return;
       }
       tbody.innerHTML = spans.map((sp) => {
-        const meta = ENTITY_META[sp.label] || { bg: "#E5E7EB", fg: "#111827", border: "#CBD5E1" };
         return `<tr>
-          <td><span class="ent-mark" style="background:${meta.bg}; color:${meta.fg}; border-color:${meta.border}; font-size:12px;">${escapeHtml(sp.label)}</span></td>
+          <td><span class="ent-mark" data-type="${escapeHtml(sp.label)}">${escapeHtml(sp.label)}</span></td>
           <td class="mono">${escapeHtml(sp.text)}</td>
           <td class="mono">${sp.start}:${sp.end}</td>
           <td class="mono">${(sp.score * 100).toFixed(1)}%</td>
@@ -1079,6 +736,8 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
           operatingPoint,
           confidenceThreshold,
         });
+        $("emptyResult").hidden = true;
+        $("results").hidden = false;
         lastSpans = spans;
         const tokPerSec = elapsedMs > 0 ? Math.round((nTok * 1000) / elapsedMs) : 0;
         $("metricsBar").innerHTML =
@@ -1090,10 +749,10 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
         $("redactedBox").textContent = redactText(rawText, spans, maskStyle);
         renderTable(spans);
       } catch (err) {
-        $("metricsBar").innerHTML = `<strong style="color:#B91C1C;">Inference Error:</strong> ${escapeHtml(err.message || String(err))}`;
+        $("metricsBar").innerHTML = `<strong class="error">Inference Error:</strong> ${escapeHtml(err.message || String(err))}`;
       } finally {
         $("runBtn").disabled = false;
-        $("runBtn").textContent = "Detect & Redact";
+        $("runBtn").textContent = "Detect & redact";
       }
     }
 
@@ -1124,22 +783,36 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
         await runInference();
       } catch (err) {
         if (err && err.authRequired) {
-          setStatus("error", "Private model repo — enter HF read token below to preview");
+          setStatus("private", tok ? "Check your token and model access" : "Private model");
           $("authBox").classList.add("visible");
-          $("metricsBar").innerHTML = `<span>Model repo <code>${MODEL_REPO_ID}</code> is currently private. Connect a Hugging Face read token above to load the ONNX weights locally in your browser.</span>`;
         } else {
           setStatus("error", `Failed to load model: ${err.message || err}`);
-          $("metricsBar").innerHTML = `<strong style="color:#B91C1C;">Load Error:</strong> ${escapeHtml(err.message || String(err))}`;
+          $("metricsBar").innerHTML = `<strong class="error">Load Error:</strong> ${escapeHtml(err.message || String(err))}`;
         }
       }
     }
 
+    // Keep runtime settings available without crowding the input area.
+    $("runtimeBtn").addEventListener("click", () => {
+      const panel = $("runtimeControls");
+      panel.hidden = !panel.hidden;
+      $("runtimeBtn").setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    function updateCount() {
+      const count = Array.from($("inputText").value).length;
+      $("charCount").textContent = count.toLocaleString() + (count === 1 ? " character" : " characters");
+    }
+    updateCount();
+    $("inputText").addEventListener("input", updateCount);
+
     // Wire up tabs
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-pressed", String(b === btn));
+        });
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
         $(`tab-${btn.dataset.tab}`).classList.add("active");
       });
     });
@@ -1153,6 +826,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
       chip.textContent = ex.title;
       chip.addEventListener("click", () => {
         $("inputText").value = ex.text;
+        updateCount();
         $("policySelect").value = ex.policy;
         $("opSelect").value = ex.op;
         $("threshRange").value = "0";
@@ -1188,6 +862,9 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
         setStatus("ready", `Browser cache cleared · ${engine.runtimeLabel || "reload to re-fetch"}`);
       }
     });
+    $("hfTokenInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") $("connectTokenBtn").click();
+    });
     $("connectTokenBtn").addEventListener("click", () => {
       const val = $("hfTokenInput").value.trim();
       if (!val) return;
@@ -1213,8 +890,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
       $("codeBlock").textContent = CODE_SNIPPETS[lang];
       document.querySelectorAll(".code-tab-btn").forEach((b) => {
         const active = b.dataset.lang === lang;
-        b.style.background = active ? "var(--sage)" : "var(--card)";
-        b.style.borderColor = active ? "var(--sage-border)" : "var(--border-strong)";
+        b.setAttribute("aria-pressed", String(active));
       });
     }
     document.querySelectorAll(".code-tab-btn").forEach((b) => {
@@ -1223,7 +899,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
     $("copyCodeBtn").addEventListener("click", async () => {
       await navigator.clipboard.writeText(CODE_SNIPPETS[activeCodeLang]);
       $("copyCodeBtn").textContent = "Copied!";
-      setTimeout(() => { $("copyCodeBtn").textContent = "Copy Snippet"; }, 1200);
+      setTimeout(() => { $("copyCodeBtn").textContent = "Copy snippet"; }, 1200);
     });
     setCodeLang("pytorch");
 
