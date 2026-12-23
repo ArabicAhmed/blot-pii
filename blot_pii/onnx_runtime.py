@@ -455,7 +455,7 @@ class BlotONNXPredictor:
 
     def __init__(
         self,
-        model_id_or_dir: str = "DoodleInk/blot-pii",
+        model_id_or_dir: str = "ArabicAhmed/blot-pii",
         *,
         variant: str = "q4",
         providers: Optional[Sequence[str]] = None,

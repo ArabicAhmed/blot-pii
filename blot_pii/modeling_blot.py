@@ -1974,7 +1974,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
                     dl = hf_hub_download(str(name_or_path), "viterbi_calibration.json", **self._blot_hub_options)
                     cal_data = json.loads(Path(dl).read_text(encoding="utf-8"))
                 except Exception as error:
-                    if str(name_or_path) in ("DoodleInk/blot-pii", "ArabicAhmed/blot-pii") and self._blot_hub_options.get("revision"):
+                    if str(name_or_path) == "ArabicAhmed/blot-pii" and self._blot_hub_options.get("revision"):
                         raise RuntimeError("Cannot load calibration for the selected Blot-PII revision.") from error
                     cal_data = None
         if not isinstance(cal_data, dict):

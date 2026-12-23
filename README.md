@@ -5,7 +5,7 @@
 Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b)), Blot-PII labels an entire sequence in a single forward pass and decodes coherent spans with a constrained BIOES CRF decoder. Two built-in policies let you switch at runtime between **`strict_private`** (8 personal PII & secret categories that leave public figures and companies untouched) and **`broad_gdpr`** (14 categories adding organizations, locations, job titles, and public entities) without retraining.
 
 > [!NOTE]
-> **Weights & Live Demo:** Pre-trained PyTorch and ONNX weights are hosted on **[Hugging Face (`DoodleInk/blot-pii`)](https://huggingface.co/DoodleInk/blot-pii)**, and you can test the model directly in your browser on the **[Blot-PII Space](https://huggingface.co/spaces/DoodleInk/blot-pii)** (WebGPU / CPU WASM — no text leaves your device).
+> **Weights & Live Demo:** Pre-trained PyTorch and ONNX weights are hosted on **[Hugging Face (`ArabicAhmed/blot-pii`)](https://huggingface.co/ArabicAhmed/blot-pii)**, and you can test the model directly in your browser on the **[Blot-PII Space](https://huggingface.co/spaces/ArabicAhmed/blot-pii)** (WebGPU / CPU WASM — no text leaves your device).
 
 ### Highlights
 
@@ -19,7 +19,7 @@ Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](htt
 
 ## Quick Start
 
-This private repository, the [model](https://huggingface.co/DoodleInk/blot-pii/tree/v1.0.1) and the [Space](https://huggingface.co/spaces/DoodleInk/blot-pii) require read access. Use your Git credential manager for GitHub and a read token for the Hugging Face CLI. Keep credentials out of source files and URLs.
+This private repository, the [model](https://huggingface.co/ArabicAhmed/blot-pii/tree/v1.0.1) and the [Space](https://huggingface.co/spaces/ArabicAhmed/blot-pii) require read access. Use your Git credential manager for GitHub and a read token for the Hugging Face CLI. Keep credentials out of source files and URLs.
 
 For CPU inference without PyTorch, jump to the [ONNX installation](#cpu-inference-and-evaluation). For Transformers, install the following dependencies.
 
@@ -35,7 +35,7 @@ from transformers import pipeline
 
 classifier = pipeline(
     task="token-classification",
-    model="DoodleInk/blot-pii",
+    model="ArabicAhmed/blot-pii",
     revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
     trust_remote_code=True,
 )
@@ -62,7 +62,7 @@ For direct span extraction, one-line redaction, or runtime operating points (`hi
 from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
-    "DoodleInk/blot-pii",
+    "ArabicAhmed/blot-pii",
     revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
     trust_remote_code=True,
 )
@@ -123,7 +123,7 @@ python examples/quickstart.py
 
 ### Command-Line Interface & Local Package
 
-Use Python 3.10+ and run the commands below from the repository root. Version `1.0.1` pins the [model snapshot](https://huggingface.co/DoodleInk/blot-pii/tree/14f6f9d06181f1c66011754abfba2ebabebd7784) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
+Use Python 3.10+ and run the commands below from the repository root. Version `1.0.1` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/14f6f9d06181f1c66011754abfba2ebabebd7784) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
 
 #### CPU inference and evaluation
 
@@ -162,7 +162,7 @@ Use `BlotONNXPredictor` in Python for full BIOES CRF decoding and boundary trimm
 ```python
 from blot_pii import BlotONNXPredictor
 
-predictor = BlotONNXPredictor("DoodleInk/blot-pii", variant="q4")
+predictor = BlotONNXPredictor("ArabicAhmed/blot-pii", variant="q4")
 result = predictor.redact(
     "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com.",
     policy="strict_private",
@@ -197,7 +197,7 @@ import onnxruntime as ort
 from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
-model_id = "DoodleInk/blot-pii"
+model_id = "ArabicAhmed/blot-pii"
 revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
@@ -228,15 +228,15 @@ print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 import * as ort from "onnxruntime-web/webgpu";
 import { AutoTokenizer } from "@huggingface/transformers";
 
-const tokenizer = await AutoTokenizer.from_pretrained("DoodleInk/blot-pii", { revision: "14f6f9d06181f1c66011754abfba2ebabebd7784" });
+const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "14f6f9d06181f1c66011754abfba2ebabebd7784" });
 const session = await ort.InferenceSession.create(
-  "https://huggingface.co/DoodleInk/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx",
+  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx",
   {
     executionProviders: ["webgpu", "wasm"],
     externalData: [
       {
         path: "model_q4f16.onnx_data",
-        data: "https://huggingface.co/DoodleInk/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx_data",
+        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx_data",
       },
     ],
   }
@@ -406,7 +406,7 @@ The 391,422 public training documents come from training splits of commercially 
 
 ## Repository Structure
 
-This repository contains the standalone Blot-PII Python package, CLI, ONNX export script, and browser/Gradio demos. Model weights (`model.safetensors` and quantized ONNX files) are hosted on [Hugging Face](https://huggingface.co/DoodleInk/blot-pii).
+This repository contains the standalone Blot-PII Python package, CLI, ONNX export script, and browser/Gradio demos. Model weights (`model.safetensors` and quantized ONNX files) are hosted on [Hugging Face](https://huggingface.co/ArabicAhmed/blot-pii).
 
 | Path | Description |
 |---|---|

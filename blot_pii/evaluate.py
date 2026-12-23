@@ -152,7 +152,7 @@ def score_predictions(
 def evaluate_dataset(
     data_path: Path | str,
     *,
-    model_id_or_dir: str = "DoodleInk/blot-pii",
+    model_id_or_dir: str = "ArabicAhmed/blot-pii",
     revision: Optional[str] = None,
     backend: str = "onnx",
     variant: str = "q4",

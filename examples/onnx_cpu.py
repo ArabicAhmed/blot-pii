@@ -3,7 +3,7 @@
 import json
 from blot_pii import BlotONNXPredictor
 
-predictor = BlotONNXPredictor("DoodleInk/blot-pii", variant="q4")
+predictor = BlotONNXPredictor("ArabicAhmed/blot-pii", variant="q4")
 
 text = (
     "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at "

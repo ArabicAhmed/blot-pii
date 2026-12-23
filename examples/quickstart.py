@@ -5,7 +5,7 @@ import torch
 from blot_pii import BlotPIIForTokenClassification
 from blot_pii.release import MODEL_REVISION
 
-MODEL_ID = "DoodleInk/blot-pii"
+MODEL_ID = "ArabicAhmed/blot-pii"
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model = BlotPIIForTokenClassification.from_pretrained(
