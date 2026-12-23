@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import math
 import os
-import tempfile
 import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from .release import checkpoint_revision
 
 LENGTH_DAMPED_EXACT_ALPHA = 0.35
 
@@ -459,6 +460,8 @@ class BlotONNXPredictor:
         variant: str = "q4",
         providers: Optional[Sequence[str]] = None,
         token: Optional[str] = None,
+        revision: Optional[str] = None,
+        local_files_only: bool = False,
         num_threads: Optional[int] = None,
     ) -> None:
         if variant not in self.VARIANT_FILES:
@@ -469,20 +472,21 @@ class BlotONNXPredictor:
 
         onnx_rel, data_rel = self.VARIANT_FILES[variant]
         local_path = Path(model_id_or_dir)
-        if local_path.is_dir():
-            onnx_p = local_path / onnx_rel
-            tok_p = local_path / "tokenizer.json"
-            crf_p = local_path / "crf_params.json"
-            cal_p = local_path / "viterbi_calibration.json"
-        else:
-            from huggingface_hub import hf_hub_download
+        self.revision = None
+        if not local_path.is_dir():
+            from huggingface_hub import snapshot_download
 
-            dl_dir = str(Path(tempfile.gettempdir()) / "blot-pii-onnx" / model_id_or_dir.replace("/", "__"))
-            onnx_p = Path(hf_hub_download(model_id_or_dir, onnx_rel, token=token, local_dir=dl_dir))
-            hf_hub_download(model_id_or_dir, data_rel, token=token, local_dir=dl_dir)
-            tok_p = Path(hf_hub_download(model_id_or_dir, "tokenizer.json", token=token, local_dir=dl_dir))
-            crf_p = Path(hf_hub_download(model_id_or_dir, "crf_params.json", token=token, local_dir=dl_dir))
-            cal_p = Path(hf_hub_download(model_id_or_dir, "viterbi_calibration.json", token=token, local_dir=dl_dir))
+            # Keep graph, external weights and decoding files in one immutable snapshot.
+            local_path = Path(snapshot_download(
+                repo_id=str(model_id_or_dir), revision=checkpoint_revision(model_id_or_dir, revision),
+                token=token, local_files_only=local_files_only,
+                allow_patterns=[onnx_rel, data_rel, "tokenizer.json", "crf_params.json", "viterbi_calibration.json"],
+            ))
+            self.revision = local_path.name
+        onnx_p = local_path / onnx_rel
+        tok_p = local_path / "tokenizer.json"
+        crf_p = local_path / "crf_params.json"
+        cal_p = local_path / "viterbi_calibration.json"
 
         self.tokenizer = Tokenizer.from_file(str(tok_p))
         self.crf_params = json.loads(crf_p.read_text(encoding="utf-8"))

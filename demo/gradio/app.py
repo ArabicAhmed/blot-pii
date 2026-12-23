@@ -13,10 +13,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import gradio as gr
 import numpy as np
 import onnxruntime as ort
-from huggingface_hub import hf_hub_download
+from huggingface_hub import snapshot_download
 from tokenizers import Tokenizer
 
 MODEL_REPO_ID = os.environ.get("BLOT_MODEL_ID", "ArabicAhmed/blot-pii")
+MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("14f6f9d06181f1c66011754abfba2ebabebd7784" if MODEL_REPO_ID == "ArabicAhmed/blot-pii" else None)
 LOCAL_MODEL_DIR = os.environ.get("BLOT_LOCAL_DIR", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN") or None
 LENGTH_DAMPED_EXACT_ALPHA = 0.35
@@ -502,18 +503,16 @@ class _BlotOnnxEngine:
     def __init__(self) -> None:
         if LOCAL_MODEL_DIR and Path(LOCAL_MODEL_DIR).is_dir():
             base = Path(LOCAL_MODEL_DIR)
-            onnx_p = base / "onnx" / "model_q4.onnx"
-            tok_p = base / "tokenizer.json"
-            crf_p = base / "crf_params.json"
-            cal_p = base / "viterbi_calibration.json"
         else:
-            import tempfile
-            dl_dir = str(Path(tempfile.gettempdir()) / "blot-pii-onnx")
-            onnx_p = Path(hf_hub_download(MODEL_REPO_ID, "onnx/model_q4.onnx", token=HF_TOKEN, local_dir=dl_dir))
-            hf_hub_download(MODEL_REPO_ID, "onnx/model_q4.onnx_data", token=HF_TOKEN, local_dir=dl_dir)
-            tok_p = Path(hf_hub_download(MODEL_REPO_ID, "tokenizer.json", token=HF_TOKEN, local_dir=dl_dir))
-            crf_p = Path(hf_hub_download(MODEL_REPO_ID, "crf_params.json", token=HF_TOKEN, local_dir=dl_dir))
-            cal_p = Path(hf_hub_download(MODEL_REPO_ID, "viterbi_calibration.json", token=HF_TOKEN, local_dir=dl_dir))
+            base = Path(snapshot_download(
+                repo_id=MODEL_REPO_ID, revision=MODEL_REVISION, token=HF_TOKEN,
+                allow_patterns=["onnx/model_q4.onnx", "onnx/model_q4.onnx_data",
+                                "tokenizer.json", "crf_params.json", "viterbi_calibration.json"],
+            ))
+        onnx_p = base / "onnx" / "model_q4.onnx"
+        tok_p = base / "tokenizer.json"
+        crf_p = base / "crf_params.json"
+        cal_p = base / "viterbi_calibration.json"
 
         self.tokenizer = Tokenizer.from_file(str(tok_p))
         self.crf_params = json.loads(crf_p.read_text(encoding="utf-8"))
@@ -722,12 +721,14 @@ CUSTOM_CSS = """
 """
 
 BENCHMARK_MD = """
-### Benchmarks *(Default thresholds · No regex or checksum filters)*
+### Benchmarks
+
+[PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) uses a 0.5 confidence threshold for the comparison. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. The other Blot-PII results use default decoding without a cutoff.
 
 | Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | – |
-| **PII-Zero** | False-Alarm Rate ↓ | **45.0%** | 84.2% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
+| **PII-Zero** | Instance FPR ↓ | **43.6%** | 83.7% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
 | **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | 68.9% | – | 75.3% | – |
 | **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
 | **ai4privacy-300k** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
@@ -742,7 +743,7 @@ CODE_MD = """
 from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
-    "ArabicAhmed/blot-pii", trust_remote_code=True
+    "ArabicAhmed/blot-pii", revision="14f6f9d06181f1c66011754abfba2ebabebd7784", trust_remote_code=True
 )  # add .to("cuda") for GPU
 
 text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
@@ -759,10 +760,11 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id)
-id2label = json.loads(Path(hf_hub_download(model_id, "config.json")).read_text(encoding="utf-8"))["id2label"]
-onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx")
-hf_hub_download(model_id, "onnx/model_q4.onnx_data")
+revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
+tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
+onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx", revision=revision)
+hf_hub_download(model_id, "onnx/model_q4.onnx_data", revision=revision)
 
 sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
 enc = tokenizer("Patient Sarah Jenkins called from +1-415-829-3301.", add_special_tokens=False, return_tensors="np")

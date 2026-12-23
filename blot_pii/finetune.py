@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .configuration_blot import build_bioes_label_maps
 from .evaluate import load_jsonl, score_predictions
+from .release import checkpoint_revision
 
 
 def align_spans_to_bioes(
@@ -112,6 +113,7 @@ def finetune(
     output_dir: Path | str,
     *,
     model_id_or_dir: str = "ArabicAhmed/blot-pii",
+    revision: Optional[str] = None,
     val_path: Optional[Path | str] = None,
     policy: str = "strict_private",
     custom_labels: Optional[Sequence[str]] = None,
@@ -132,7 +134,6 @@ def finetune(
     """Fine-tune Blot-PII on a JSONL dataset and save a ready-to-load Hugging Face checkpoint."""
     import torch
     import torch.nn.functional as F
-    from transformers import AutoTokenizer
     from .modeling_blot import BlotPIIForTokenClassification
 
     if policy not in ("strict_private", "broad_gdpr"):
@@ -145,11 +146,12 @@ def finetune(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
 
-    tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir)
     model = BlotPIIForTokenClassification.from_pretrained(
         model_id_or_dir,
+        revision=checkpoint_revision(model_id_or_dir, revision),
         dtype=torch.bfloat16 if use_bf16 else torch.float32,
     ).to(device)
+    tokenizer = model._resolve_tokenizer(None)
 
     if custom_labels:
         _rebuild_strict_head_for_custom_labels(model, custom_labels)

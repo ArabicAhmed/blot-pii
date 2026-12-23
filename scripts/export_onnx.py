@@ -488,9 +488,12 @@ def main() -> None:
             algo_config=q4_cpu_cfg,
         )
         quant_q4.process()
+        # Quantized embeddings use INT4, which first appeared in ONNX IR 10.
+        graph = quant_q4.model.model
+        graph.ir_version = max(10, graph.ir_version)
         q4_out = onnx_dir / "model_q4.onnx"
-        g_sz, d_sz = _save_with_single_external_data(quant_q4.model.model, q4_out)
-        del quant_q4
+        g_sz, d_sz = _save_with_single_external_data(graph, q4_out)
+        del graph, quant_q4
         gc.collect()
         print(f"Saved {q4_out.name}: graph={g_sz/1024:.1f} KB, data={d_sz/(1024*1024):.1f} MiB")
 
@@ -517,6 +520,8 @@ def main() -> None:
         print("\n=== Live ONNX Runtime Verification ===")
         summary: Dict[str, Any] = {}
         for variant in (fp16_out, q4_out, q4f16_out):
+            # Validate from disk so the checker can resolve the adjacent weights.
+            onnx.checker.check_model(str(variant.resolve()))
             audit = _audit_onnx_graph(variant)
             assert not audit["forbidden"], f"Forbidden ops in {variant.name}: {audit['forbidden']}"
             assert audit["gather_uint8"] == 0, f"Gather(UINT8) found in {variant.name}"

@@ -8,6 +8,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from .release import checkpoint_revision
+
 
 def load_jsonl(path: Path | str) -> List[Dict[str, Any]]:
     """Load labeled documents from a UTF-8 JSONL file.
@@ -151,6 +153,7 @@ def evaluate_dataset(
     data_path: Path | str,
     *,
     model_id_or_dir: str = "ArabicAhmed/blot-pii",
+    revision: Optional[str] = None,
     backend: str = "onnx",
     variant: str = "q4",
     policy: str = "strict_private",
@@ -165,7 +168,8 @@ def evaluate_dataset(
     if backend == "onnx":
         from .onnx_runtime import BlotONNXPredictor
 
-        engine = BlotONNXPredictor(model_id_or_dir, variant=variant)
+        engine = BlotONNXPredictor(model_id_or_dir, variant=variant, revision=revision)
+        resolved_revision = engine.revision
         preds = engine.predict_batch(
             texts,
             policy=policy,
@@ -174,19 +178,18 @@ def evaluate_dataset(
         )
     elif backend == "pytorch":
         import torch
-        from transformers import AutoTokenizer
         from .modeling_blot import BlotPIIForTokenClassification
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir)
         dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
         model = BlotPIIForTokenClassification.from_pretrained(
             model_id_or_dir,
+            revision=checkpoint_revision(model_id_or_dir, revision),
             dtype=dtype,
         ).to(device)
+        resolved_revision = model._blot_hub_options.get("revision")
         preds = model.predict(
             texts,
-            tokenizer,
             policy=policy,
             operating_point=operating_point,
             confidence_threshold=confidence_threshold,
@@ -199,6 +202,7 @@ def evaluate_dataset(
     report["config"] = {
         "data": str(data_path),
         "model": model_id_or_dir,
+        "revision": resolved_revision,
         "backend": backend,
         "variant": variant if backend == "onnx" else "pytorch",
         "policy": policy,

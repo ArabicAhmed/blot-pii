@@ -10,11 +10,13 @@ from typing import List, Optional, Sequence
 
 from .evaluate import evaluate_dataset, format_report
 from .onnx_runtime import BlotONNXPredictor, redact_spans
+from .release import checkpoint_revision
 
 SUBCOMMANDS = ("redact", "eval", "train")
 
 
 def _add_inference_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--revision", help="Hub commit or tag. Defaults to the packaged Blot-PII revision.")
     parser.add_argument(
         "--model",
         default="ArabicAhmed/blot-pii",
@@ -74,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--json",
         action="store_true",
         dest="as_json",
-        help="Print structured JSON with both redacted text and detected spans.",
+        help="Print redacted text and spans as JSON. Spans contain the original sensitive values.",
     )
 
     # 2. eval
@@ -88,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("train_file", type=Path, help="Path to training JSONL file ({text, spans}).")
     p_tr.add_argument("--output-dir", type=Path, required=True, help="Directory to save the fine-tuned checkpoint.")
     p_tr.add_argument("--model", default="ArabicAhmed/blot-pii", help="Base checkpoint repo ID or local path.")
+    p_tr.add_argument("--revision", help="Base checkpoint commit or tag on the Hub.")
     p_tr.add_argument("--val-file", type=Path, default=None, help="Optional validation JSONL file.")
     p_tr.add_argument("--policy", choices=("strict_private", "broad_gdpr"), default="strict_private")
     p_tr.add_argument(
@@ -134,7 +137,7 @@ def _cmd_redact(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     style_arg = None if args.mask_style == "bracket" else args.mask_style
 
     if args.backend == "onnx":
-        engine = BlotONNXPredictor(args.model, variant=args.variant)
+        engine = BlotONNXPredictor(args.model, variant=args.variant, revision=args.revision)
         result = engine.redact(
             text,
             policy=args.policy,
@@ -144,19 +147,17 @@ def _cmd_redact(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         )
     else:
         import torch
-        from transformers import AutoTokenizer
         from .modeling_blot import BlotPIIForTokenClassification
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        tokenizer = AutoTokenizer.from_pretrained(args.model)
         dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
         model = BlotPIIForTokenClassification.from_pretrained(
             args.model,
+            revision=checkpoint_revision(args.model, args.revision),
             dtype=dtype,
         ).to(device)
         spans = model.predict(
             text,
-            tokenizer,
             policy=args.policy,
             operating_point=args.operating_point,
             confidence_threshold=args.threshold,
@@ -185,6 +186,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         report = evaluate_dataset(
             args.data,
             model_id_or_dir=args.model,
+            revision=args.revision,
             backend=args.backend,
             variant=args.variant,
             policy=args.policy,
@@ -204,6 +206,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.train_file,
             args.output_dir,
             model_id_or_dir=args.model,
+            revision=args.revision,
             val_path=args.val_file,
             policy=args.policy,
             custom_labels=args.custom_labels,

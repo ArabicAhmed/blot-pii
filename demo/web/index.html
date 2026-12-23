@@ -677,7 +677,7 @@
 
       <!-- Private Preview Auth Prompt (only shown while model repo is private and unauthorized) -->
       <div id="authBox" class="auth-box">
-        <strong>Private Preview Repo:</strong> <code>ArabicAhmed/blot-pii</code> is currently private on Hugging Face. Enter a Hugging Face <strong>read token</strong> to download the ONNX weights directly into your browser (kept only in this tab's memory/sessionStorage; once flipped public, visitors need no token).
+        <strong>Private Preview Repo:</strong> <code>ArabicAhmed/blot-pii</code> is currently private on Hugging Face. Enter a Hugging Face <strong>read token</strong> to download the ONNX weights directly into your browser (kept in memory for this page only).
         <div class="auth-row">
           <input id="hfTokenInput" type="password" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
           <button id="connectTokenBtn" class="btn-primary" type="button" style="padding:7px 14px; font-size:13px;">Connect &amp; Load Model</button>
@@ -785,11 +785,11 @@
     <!-- TAB 2: Benchmarks -->
     <section id="tab-benchmarks" class="tab-panel">
       <div class="bench-img-wrap">
-        <img src="./assets/benchmarks.png" alt="Blot-PII dual-policy benchmark comparison" />
+        <img src="./assets/benchmarks.png?v=1.0.1" alt="Blot-PII dual-policy benchmark comparison" />
       </div>
 
       <div class="callout">
-        <strong>Dual-policy evaluation:</strong> All scores use default unthresholded decoding with no regex rules or checksum post-filters. Because PII benchmarks define scope differently, both <code>strict_private</code> (8 classes) and <code>broad_gdpr</code> (14 classes) are reported side by side from the same checkpoint.
+        <strong>Dual-policy evaluation:</strong> PII-Zero uses a 0.5 confidence threshold to match the benchmark. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. Other Blot-PII results use default decoding without regex or checksum filters. Because PII benchmarks define scope differently, both <code>strict_private</code> (8 classes) and <code>broad_gdpr</code> (14 classes) are reported side by side from the same checkpoint.
       </div>
 
       <div class="bench-table-wrap">
@@ -818,9 +818,9 @@
               <td>–</td>
             </tr>
             <tr>
-              <td><strong>PII-Zero</strong><span class="score-sub">Public-entity false alarms · FAR ↓</span></td>
-              <td class="col-blot"><span class="score-win">45.0%</span></td>
-              <td class="col-broad">84.2%</td>
+              <td><strong>PII-Zero</strong><span class="score-sub">Instance false positive rate at 0.5 ↓</span></td>
+              <td class="col-blot"><span class="score-win">43.6%</span></td>
+              <td class="col-broad">83.7%</td>
               <td>77.6%</td>
               <td>98.1%<span class="score-sub">v2</span></td>
               <td>94.2%</td>
@@ -900,9 +900,9 @@
     import {
       BlotBrowserEngine,
       ENTITY_META,
-      MODEL_REPO_ID,
+      MODEL_REPO_ID, MODEL_URL, CACHE_NAME,
       redactText,
-    } from "./blot_engine.js";
+    } from "./blot_engine.js?v=1.0.1";
 
     const EXAMPLES = [
       {
@@ -948,6 +948,7 @@
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
+    revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
     trust_remote_code=True,
 )  # add .to("cuda") for GPU
 
@@ -961,9 +962,10 @@ from huggingface_hub import hf_hub_download
 from tokenizers import Tokenizer
 
 repo = "ArabicAhmed/blot-pii"
-onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", local_dir="./blot_onnx")
-hf_hub_download(repo, "onnx/model_q4.onnx_data", local_dir="./blot_onnx")
-tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json", local_dir="./blot_onnx"))
+revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
+onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", revision=revision)
+hf_hub_download(repo, "onnx/model_q4.onnx_data", revision=revision)
+tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json", revision=revision))
 
 sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
 enc = tok.encode("Contact Sarah Jenkins at s.jenkins@gmail.com", add_special_tokens=False)
@@ -979,7 +981,7 @@ import { BlotBrowserEngine, redactText } from "./blot_engine.js";
 const engine = new BlotBrowserEngine();
 await engine.load({
   ort,
-  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/main",
+  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784",
   mode: "auto", // WebGPU Q4F16 (544 MiB) -> automatic CPU WASM Q4 (377 MiB) fallback
 });
 
@@ -997,14 +999,12 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
     let lastSpans = [];
     let activeCodeLang = "pytorch";
 
-    // Check optional local testing override (?local=/model)
-    const params = new URLSearchParams(window.location.search);
-    const BASE_URL = params.get("local")
-      ? params.get("local").replace(/\/$/, "")
-      : `https://huggingface.co/${MODEL_REPO_ID}/resolve/main`;
-
+    // A local preview may read same-origin files, never the private Hub token.
+    const localPath = new URLSearchParams(window.location.search).get("local");
+    const localUrl = localPath ? new URL(localPath, location.origin) : null;
+    const BASE_URL = localUrl && localUrl.origin === location.origin
+      ? localUrl.href.replace(/\/$/, "") : MODEL_URL;
     let savedToken = "";
-    try { savedToken = sessionStorage.getItem("blot_hf_token") || ""; } catch {}
 
     function setStatus(state, text, pct = null) {
       const dot = $("statusDot");
@@ -1114,7 +1114,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
         await engine.load({
           ort: window.ort,
           baseUrl: BASE_URL,
-          token: tok || null,
+          token: BASE_URL === MODEL_URL ? tok || null : null,
           mode,
           onStatus: ({ phase, message, pct }) => {
             setStatus(phase === "ready" ? "ready" : "loading", message, pct);
@@ -1183,6 +1183,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
     $("reloadModelBtn").addEventListener("click", () => loadModel());
     $("clearCacheBtn").addEventListener("click", async () => {
       if (typeof caches !== "undefined") {
+        await caches.delete(CACHE_NAME);
         await caches.delete("blot-pii-onnx-v1");
         setStatus("ready", `Browser cache cleared · ${engine.runtimeLabel || "reload to re-fetch"}`);
       }
@@ -1191,7 +1192,7 @@ console.log(spans, redactText(text, spans), \`\${elapsedMs.toFixed(0)} ms\`);`,
       const val = $("hfTokenInput").value.trim();
       if (!val) return;
       savedToken = val;
-      try { sessionStorage.setItem("blot_hf_token", val); } catch {}
+      $("hfTokenInput").value = "";
       loadModel(val);
     });
 

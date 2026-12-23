@@ -11,7 +11,9 @@
 
 export const MODEL_REPO_ID = "ArabicAhmed/blot-pii";
 export const LENGTH_DAMPED_EXACT_ALPHA = 0.35;
-const CACHE_NAME = "blot-pii-onnx-v1";
+export const MODEL_REVISION = "14f6f9d06181f1c66011754abfba2ebabebd7784";
+export const MODEL_URL = `https://huggingface.co/${MODEL_REPO_ID}/resolve/${MODEL_REVISION}`;
+export const CACHE_NAME = `blot-pii-onnx-${MODEL_REVISION}`;
 
 export const ENTITY_META = {
   // Head A — Strict Private (8 classes)
@@ -850,7 +852,7 @@ export async function detectWebGpuSupport() {
 
 async function fetchUint8WithProgress(url, { token = null, onProgress = null, useCache = true } = {}) {
   let cache = null;
-  if (useCache && typeof caches !== "undefined") {
+  if (useCache && !token && typeof caches !== "undefined") {
     try {
       cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(url);
@@ -867,7 +869,7 @@ async function fetchUint8WithProgress(url, { token = null, onProgress = null, us
   const headers = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const resp = await fetch(url, { headers, mode: "cors" });
+  const resp = await fetch(url, { headers, mode: "cors", cache: token ? "no-store" : "default" });
   if (resp.status === 401 || resp.status === 403 || resp.status === 404) {
     const err = new Error(`HTTP ${resp.status} fetching ${url}`);
     err.status = resp.status;
@@ -934,7 +936,7 @@ export class BlotBrowserEngine {
 
   async load({
     ort,
-    baseUrl = `https://huggingface.co/${MODEL_REPO_ID}/resolve/main`,
+    baseUrl = MODEL_URL,
     token = null,
     mode = "auto", // "auto" | "webgpu" | "wasm"
     onStatus = () => {},

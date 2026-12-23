@@ -55,11 +55,11 @@ def render_benchmarks(out_path: Path) -> None:
             ],
         ),
         (
-            "Public-entity false alarms",
-            "PII-Zero (False-alarm rate ↓)",
+            "False alarms on decoys",
+            "PII-Zero (Instance FPR ↓)",
             [
-                ("45.0%", "", True),
-                ("84.2%", "", False),
+                ("43.6%", "", True),
+                ("83.7%", "", False),
                 ("77.6%", "", False),
                 ("98.1%", "v2", False),
                 ("94.2%", "", False),
@@ -68,7 +68,7 @@ def render_benchmarks(out_path: Path) -> None:
             ],
         ),
         (
-            "Structured & enterprise",
+            "Structured text",
             "ScienceSoft PIIBench (Avg F1 ↑)",
             [
                 ("49.7%", "", False),
@@ -81,7 +81,7 @@ def render_benchmarks(out_path: Path) -> None:
             ],
         ),
         (
-            "Long enterprise documents",
+            "Long documents",
             "RedactionBench (R-Score ↑)",
             [
                 ("61.0%", "", True),
@@ -94,7 +94,7 @@ def render_benchmarks(out_path: Path) -> None:
             ],
         ),
         (
-            "Multilingual synthetic PII",
+            "Synthetic PII",
             "ai4privacy-300k (Token F1 ↑)",
             [
                 ("90.2%", "", False),
@@ -136,8 +136,8 @@ def render_benchmarks(out_path: Path) -> None:
 
     plt.rcParams["font.family"] = "DejaVu Sans"
 
-    left_x = 0.48
-    right_x = fig_w - 0.48
+    left_x = 0.24
+    right_x = fig_w - 0.24
     table_w = right_x - left_x
 
     # Quiet top pill bar (matching reference aesthetic)
@@ -186,7 +186,7 @@ def render_benchmarks(out_path: Path) -> None:
     ax.text(
         right_x,
         fig_h - 0.50,
-        "Default thresholds · No regex or checksum filters",
+        "PII-Zero uses a 0.5 confidence threshold",
         ha="right",
         va="center",
         fontsize=9.2,
@@ -242,6 +242,9 @@ def render_benchmarks(out_path: Path) -> None:
         r.set_clip_path(outer_clip)
         ax.add_patch(r)
 
+    ax.text(col_x[0] + 0.20, table_top - header_h * 0.50, "Benchmark",
+            ha="left", va="center", fontsize=10.6, fontweight="bold", color=TEXT_PRIMARY, zorder=6)
+
     # Header titles (clean model names only)
     for ci, cname in enumerate(columns, start=1):
         x_pad = col_x[ci] + 0.18
@@ -293,7 +296,7 @@ def render_benchmarks(out_path: Path) -> None:
         y_lo = y_top - 0.57
 
         ax.text(
-            col_x[0] + 0.24,
+            col_x[0] + 0.20,
             y_hi,
             title,
             ha="left",
@@ -304,12 +307,12 @@ def render_benchmarks(out_path: Path) -> None:
             zorder=6,
         )
         ax.text(
-            col_x[0] + 0.24,
+            col_x[0] + 0.20,
             y_lo,
             subtitle,
             ha="left",
             va="center",
-            fontsize=8.8,
+            fontsize=9.3,
             color=TEXT_MUTED,
             zorder=6,
         )
@@ -325,8 +328,8 @@ def render_benchmarks(out_path: Path) -> None:
             else:
                 fg = TEXT_PRIMARY
 
-            # Align all scores on the same top baseline across each row
-            y_val = y_hi
+            # Allow a second line for model variants.
+            y_val = y_hi if note else y_top - row_h * 0.50
 
             ax.text(
                 x_pad,
@@ -334,7 +337,7 @@ def render_benchmarks(out_path: Path) -> None:
                 v_str,
                 ha="left",
                 va="center",
-                fontsize=11.1 if is_best else 10.5,
+                fontsize=12.4 if is_best else 11.6,
                 fontweight="bold" if is_best else "normal",
                 color=fg,
                 zorder=6,
@@ -346,7 +349,7 @@ def render_benchmarks(out_path: Path) -> None:
                     note,
                     ha="left",
                     va="center",
-                    fontsize=8.3,
+                    fontsize=9.0,
                     color=TEXT_MUTED,
                     zorder=6,
                 )
@@ -355,11 +358,11 @@ def render_benchmarks(out_path: Path) -> None:
     ax.text(
         left_x + 0.04,
         table_bottom - 0.28,
-        "Bold = top open-weight PII model per row (lower is better on PII-Zero). "
-        "Both Blot-PII columns run from the same checkpoint.",
+        "Bold marks the best reported score in each row. "
+        "Both policies use the same Blot-PII checkpoint.",
         ha="left",
         va="center",
-        fontsize=8.3,
+        fontsize=9.0,
         color=TEXT_MUTED,
     )
 
@@ -369,4 +372,8 @@ def render_benchmarks(out_path: Path) -> None:
 
 
 if __name__ == "__main__":
-    render_benchmarks(Path("assets/benchmarks.png"))
+    from shutil import copyfile
+    root = Path(__file__).resolve().parents[1]
+    chart = root / "assets/benchmarks.png"
+    render_benchmarks(chart)
+    copyfile(chart, root / "demo/web/assets/benchmarks.png")

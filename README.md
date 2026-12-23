@@ -19,8 +19,13 @@ Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](htt
 
 ## Quick Start
 
+This private repository, the [model](https://huggingface.co/ArabicAhmed/blot-pii/tree/v1.0.1) and the [Space](https://huggingface.co/spaces/ArabicAhmed/blot-pii) require read access. Use your Git credential manager for GitHub and a read token for the Hugging Face CLI. Keep credentials out of source files and URLs.
+
+For CPU inference without PyTorch, jump to the [ONNX installation](#cpu-inference-and-evaluation). For Transformers, install the following dependencies.
+
 ```bash
-pip install torch transformers
+pip install torch "transformers>=4.51"
+hf auth login
 ```
 
 ### Transformers `pipeline`
@@ -31,6 +36,7 @@ from transformers import pipeline
 classifier = pipeline(
     task="token-classification",
     model="ArabicAhmed/blot-pii",
+    revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
     trust_remote_code=True,
 )
 
@@ -57,6 +63,7 @@ from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
+    revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
     trust_remote_code=True,
 )
 
@@ -104,32 +111,53 @@ On public-entity text (`"Barack Obama met with executives from Google in Paris o
 
 </details>
 
-> **Running without `trust_remote_code`:** With this package installed, both `BlotONNXPredictor` (static `.onnx` + `.json` files) and PyTorch via `from blot_pii import BlotPIIForTokenClassification` (`BlotPIIForTokenClassification.from_pretrained("ArabicAhmed/blot-pii")`) run with **zero remote code execution**. If you load directly via `AutoModelForTokenClassification` with `trust_remote_code=True` in production, pin a commit SHA with `revision="<commit_sha>"`.
+The Transformers examples load Python code from the selected Hub revision. For deployments that prohibit remote code, install the package from a reviewed checkout and use `BlotONNXPredictor` or the local class in [examples/quickstart.py](examples/quickstart.py).
+
+From the checked-out release, run the local PyTorch example with the following commands.
+
+```bash
+pip install -e ".[torch]"
+hf auth login
+python examples/quickstart.py
+```
 
 ### Command-Line Interface & Local Package
 
-Install this repository to run calibrated ONNX or PyTorch redaction from the terminal:
+Use Python 3.10+ and run the commands below from the repository root. Version `1.0.1` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/14f6f9d06181f1c66011754abfba2ebabebd7784) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
+
+#### CPU inference and evaluation
 
 ```bash
 pip install -e ".[onnx]"
-
-# One-line redaction (downloads 4-bit ONNX weights automatically on first run)
-blot-pii "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
-
-# Broad GDPR policy with structured JSON output
-blot-pii --policy broad_gdpr --json "Barack Obama met with executives from Google in Paris."
-
-# Pipe a file through stdin
-cat document.txt | blot-pii --operating-point high_precision
-
-# Evaluate on your own labeled JSONL dataset
+hf auth login
+blot-pii "Maya Chen works at Acme Corp in Paris."
+blot-pii --policy broad_gdpr "Maya Chen works at Acme Corp in Paris."
 blot-pii eval examples/sample_eval.jsonl --policy strict_private
+```
 
-# Fine-tune on custom JSONL data (full fine-tune, --freeze-backbone, or --lora)
+ONNX Runtime 1.20 or later is required for Q4. The first run fetches five files totaling about 408 MB. For private text, prefer a file or standard input so the text stays out of the command history.
+
+```bash
+blot-pii -f document.txt --operating-point high_precision
+```
+
+**Sensitive output.** Default CLI output is the redacted text. `--json` also includes original identifiers in `spans[].text`. Avoid logging or forwarding those values.
+
+#### Fine-tuning
+
+Install the training dependencies, including PyTorch, Transformers and PEFT. Use labeled JSONL with the same span format as [the sample](examples/sample_eval.jsonl). Supply separate training and validation data.
+
+```bash
+pip install -e ".[train]"
+hf auth login
 blot-pii train train.jsonl --val-file val.jsonl --output-dir ./blot-finetuned --epochs 3
 ```
 
-Or use `BlotONNXPredictor` in Python for full BIOES CRF decoding and boundary trimming on CPU without PyTorch (single text or batch):
+Use `--freeze-backbone` or `--lora` to limit the parameters updated during training.
+
+#### Python on CPU
+
+Use `BlotONNXPredictor` in Python for full BIOES CRF decoding and boundary trimming on CPU without PyTorch (single text or batch):
 
 ```python
 from blot_pii import BlotONNXPredictor
@@ -158,7 +186,7 @@ Pre-exported ONNX checkpoints are included under `onnx/`, paired with `crf_param
 #### Python (`onnxruntime`)
 
 ```bash
-pip install onnxruntime numpy huggingface_hub transformers
+pip install "onnxruntime>=1.20" numpy huggingface_hub "transformers>=4.51"
 ```
 
 ```python
@@ -170,11 +198,12 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-tokenizer = AutoTokenizer.from_pretrained(model_id)
-id2label = json.loads(Path(hf_hub_download(model_id, "config.json")).read_text(encoding="utf-8"))["id2label"]
+revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
+tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
 
-onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx")
-hf_hub_download(model_id, "onnx/model_q4.onnx_data")
+onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx", revision=revision)
+hf_hub_download(model_id, "onnx/model_q4.onnx_data", revision=revision)
 
 sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
 enc = tokenizer(
@@ -199,15 +228,15 @@ print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 import * as ort from "onnxruntime-web/webgpu";
 import { AutoTokenizer } from "@huggingface/transformers";
 
-const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii");
+const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "14f6f9d06181f1c66011754abfba2ebabebd7784" });
 const session = await ort.InferenceSession.create(
-  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/main/onnx/model_q4f16.onnx",
+  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx",
   {
     executionProviders: ["webgpu", "wasm"],
     externalData: [
       {
         path: "model_q4f16.onnx_data",
-        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/main/onnx/model_q4f16.onnx_data",
+        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx_data",
       },
     ],
   }
@@ -275,43 +304,57 @@ When using `policy="broad_gdpr"`, `broad_operating_point` accepts `broad_default
 
 ## Benchmarks
 
-All scores below use default unthresholded decoding with no regex rules or checksum post-filters. Because PII benchmarks define scope differently, both Blot-PII policies—**`strict_private`** (8 classes) and **`broad_gdpr`** (14 classes)—are reported side by side from the same checkpoint. Reference scores for other open-weight PII models are shown for context; bold highlights the top score in each row.
+**Strict** flagged fewer decoys on PII-Zero and scored higher on long documents in RedactionBench. **Broad** scored higher on PIIMB and ScienceSoft PIIBench, which also reward masking organizations and locations.
 
-![Blot-PII Benchmark Comparison](assets/benchmarks.png)
-
-| Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | – |
-| **PII-Zero** | False-Alarm Rate ↓ | **45.0%** | 84.2% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
-| **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | 68.9% | – | 75.3% | – |
-| **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
-| **ai4privacy-300k** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
-| **CredData** | Span F1 ↑ | 38.3% | – | **52.9%** | – | – | – | – |
-
-*OpenMed reports `v2` on PIIMB and PII-Zero, `Small` on ScienceSoft PIIBench, and `Large` on RedactionBench. ScienceSoft PIIBench shows raw all-class scores (OpenAI Privacy Filter evaluated locally on the same harness; restricting predictions to PIIBench's 5 target classes yields 86.7% for Blot-PII Broad and 77.7% for ScienceSoft's 5-class encoder). RedactionBench compares dedicated open-weight PII models (multi-step frontier LLM agents reach up to 83.2%).*
-
-### Evaluation Notes
-
-- **Choosing a policy:** In production, each pipeline runs one policy. `strict_private` targets personal identifiers and secrets while preserving public context (`PII-Zero`, `RedactionBench`). `broad_gdpr` adds organizations, locations, job titles, and public figures for broader anonymization schemas (`PIIMB`, `ScienceSoft PIIBench`).
-- **Operating points:** Switching `broad_gdpr` to `broad_high_recall` reaches 85.3% Avg F2 on PIIMB; switching `strict_private` to `high_precision` lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 confidence threshold).
-- **Known trade-offs:** Recall is lower on unprefixed codebase secrets (CredData 38.3% span F1) and raw terminal logs or code segments in RedactionBench, where dedicated secret scanners or general-purpose LLMs are better suited. On zero-shot `ai4privacy-300k`, Blot-PII scores 90.2% token F1 (81.7% span F1).
-- **Data hygiene:** `RedactionBench`, `ai4privacy-300k`, `CredData`, `PII-Scope`, `SPY`, `PIIBench-ZH`, and `Kaggle Educational PII` are out-of-distribution. `PIIMB` and `ScienceSoft PIIBench` include subsets from dataset families with separate training splits (Blot-PII Broad averages 73.3% raw / 82.7% 5-class on PIIBench's 3 out-of-distribution NER subsets, and 92.2%–92.4% F2 on PIIMB's zero-shot `ai4privacy` tasks). Training also includes independently generated synthetic public-entity decoys and API traces. All evaluation sets were audited for zero exact or document-level near-duplicate overlap with training data.
+![Six benchmarks comparing both Blot-PII policies with five other PII models. The full scores follow in a text table.](assets/benchmarks.png)
 
 <details>
-<summary>Additional benchmarks</summary>
+<summary>View all scores as a table</summary>
 
-| Benchmark | Metric | Blot-PII | Notes |
-|---|---|---:|---|
-| **PII-Scope** *(8,030 docs)* | Strict Span F1 ↑ | 85.5% | Same-harness reference: OpenAI Privacy Filter 74.6% |
-| **PIIBench-ZH** *(8,000 ZH docs)* | Exact Span F1 ↑ | 94.5% | Strict policy (99.3% Char F1; 4 Chinese ID types grouped as `account_number`) |
-| **SPY** *(8,688 legal & medical docs)* | Exact Span F1 ↑ | 55.3% | Strict 7-class (63.8% when merging `NAME` and `USERNAME`; Faker `seed=42`) |
-| **Kaggle Educational PII** *(6,807 essays)* | Token F5 ↑ | 88.8% | Zero-shot (67.3% F1); fine-tuned Kaggle DeBERTa ensembles reach ~95–97% F5 |
-| **PII-TRACE** *(500 EN conversations)* | Char F1 ↑ | 89.8% | Public HF subset; not directly comparable to Perplexity's private multilingual test split |
-| **Nemotron-PII Test** *(5,000 docs)* | Strict Span F1 ↑ | 95.1% | Held-out in-domain test split |
+| Benchmark | Metric | Strict | Broad | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| [PIIMB](https://huggingface.co/datasets/piimb/pii-masking-benchmark) | Mean F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | — |
+| [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) | Instance FPR ↓ | **43.6%** | 83.7% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
+| ScienceSoft PIIBench | Mean F1 ↑ | 49.7% | **79.1%** | 51.1% | 68.9% | — | 75.3% | — |
+| [RedactionBench](https://huggingface.co/datasets/RedactionBench/RedactionBench) | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
+| [ai4privacy-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k) | Token F1 ↑ | 90.2% | — | **96.0%** | — | — | — | — |
+| CredData | Span F1 ↑ | 38.3% | — | **52.9%** | — | — | — | — |
+
+Bold marks the best score shown for each benchmark. A dash means no score is reported. OpenMed uses v2 on PIIMB and PII-Zero, Small on ScienceSoft PIIBench and Large on RedactionBench.
 
 </details>
 
----
+[PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) measures the share of 5,082 documents without PII where the model flagged at least one planted decoy. The comparison uses the benchmark’s **0.5 confidence threshold**. Without that cutoff, Strict flagged 45.0% of documents and Broad flagged 84.2%.
+
+<details>
+<summary>Six additional benchmarks</summary>
+
+| Benchmark | Evaluation set | Strict score | Notes |
+|---|---|---:|---|
+| PII-Scope | 8,030 documents | **85.5%** span F1 | OpenAI Privacy Filter scored 74.6% in the same evaluation. |
+| PIIBench-ZH | 8,000 Chinese documents | **94.5%** exact span F1 | Character F1 was 99.3%. Four ID types map to `account_number`. |
+| [SPY](https://huggingface.co/datasets/mks-logic/SPY) | 8,688 legal and medical documents | **55.3%** exact span F1 | Seven classes, rising to 63.8% when merging `NAME` and `USERNAME`. Faker seed 42. |
+| Kaggle Educational PII | 6,807 essays | **88.8%** token F5 | Zero-shot, six classes. Token F1 was 67.3%. Fine-tuned DeBERTa ensembles reach about 95–97% F5. |
+| [PII-TRACE](https://huggingface.co/datasets/perplexity-ai/PII-TRACE) | 500 English conversations | **89.8%** character F1 | The public subset differs from Perplexity’s private multilingual test set. |
+| [Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII) | 5,000 documents | **95.1%** span F1 | Held-out, in-domain test split. |
+
+</details>
+
+<details>
+<summary>Evaluation settings, label mappings and training overlap</summary>
+
+Both policies use the same checkpoint. Except for PII-Zero, Blot-PII uses default decoding without a confidence cutoff. No regex or checksum filters were applied. Reference scores come from different evaluation setups unless stated otherwise.
+
+- **Operating points.** With high recall on both sets of labels, Broad reached 85.3% mean F2 on PIIMB. With high precision, Strict reduced the PII-Zero false alarm rate to 33.0% without a cutoff and 32.6% at 0.5.
+- **ScienceSoft PIIBench.** The comparison counts predictions from all classes. OpenAI Privacy Filter ran in the same evaluation. Restricting predictions to the five target classes gave Broad 86.7% F1, compared with 77.7% for ScienceSoft’s five-class encoder.
+- **RedactionBench.** The table compares dedicated open-weight PII models. Multi-step language model agents have scored up to 83.2%. Blot-PII missed more secrets in terminal logs and code than in prose.
+- **ai4privacy-300k.** Strict reached 90.2% token F1 and 81.7% span F1 without fine-tuning on this dataset.
+
+**Training overlap.** PIIMB and ScienceSoft PIIBench include dataset families also used for training, with separate splits. On PIIBench’s three out-of-distribution NER subsets, Broad averaged 73.3% F1 across all labels and 82.7% with five labels. On PIIMB’s unseen ai4privacy tasks, Broad scored 92.2–92.4% F2.
+
+RedactionBench, ai4privacy-300k, CredData, PII-Scope, SPY, PIIBench-ZH and Kaggle Educational PII were outside the training distribution. The training set includes independently generated public-entity decoys and API traces. The overlap audit found no exact matches or document-level near-duplicates between training and evaluation sets.
+
+</details>
 
 ## Model Details
 
@@ -378,9 +421,11 @@ This repository contains the standalone Blot-PII Python package, CLI, ONNX expor
 
 ### Running Tests
 
+Run from the checkout root. The test suite imports the PyTorch configuration and model classes as well as the ONNX runtime.
+
 ```bash
-pip install -e ".[dev,onnx]"
-pytest tests/ -q
+pip install -e ".[dev,torch,onnx]"
+python -m pytest tests/ -q
 ```
 
 ---

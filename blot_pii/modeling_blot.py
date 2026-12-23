@@ -1566,11 +1566,48 @@ class BlotPIIForTokenClassification(PreTrainedModel):
     _supports_flash_attn_2 = True
     _supports_flash_attn = True
 
+    @classmethod
+    def from_pretrained(cls, pretrained_model_name_or_path=None, *args, **kwargs):
+        """Resolve a Hub reference once for the checkpoint and its auxiliary files."""
+        source = pretrained_model_name_or_path
+        if source is None or Path(str(source)).exists():
+            return super().from_pretrained(source, *args, **kwargs)
+
+        from transformers.utils.hub import cached_file, extract_commit_hash
+
+        options = {k: kwargs[k] for k in ("cache_dir", "local_files_only", "subfolder", "token")
+                   if kwargs.get(k) is not None}
+        revision = kwargs.get("revision")
+        # Transformers 4.x can supply a resolved config commit. Newer releases
+        # pass the revision itself. Do not re-resolve a moving branch per file.
+        known = kwargs.get("_commit_hash") or getattr(kwargs.get("config"), "_commit_hash", None)
+        if isinstance(revision, str) and len(revision) == 40 and all(c in "0123456789abcdef" for c in revision):
+            known = revision
+        if not known:
+            config_file = cached_file(source, "config.json", revision=revision, **options)
+            known = extract_commit_hash(config_file, None)
+        if not known:
+            raise ValueError("Cannot resolve a unique checkpoint revision. Use a commit SHA or a local snapshot.")
+        kwargs["revision"] = options["revision"] = known
+        result = super().from_pretrained(source, *args, **kwargs)
+        model = result[0] if isinstance(result, tuple) else result
+        model._blot_hub_options = options
+        if isinstance(options.get("token"), str):
+            # Fetch gated auxiliary files now so a credential is never retained
+            # on the returned model or written to its configuration.
+            try:
+                model._load_calibration_table()
+                model._resolve_tokenizer(None)
+            finally:
+                options.pop("token")
+        return result
+
     def __init__(self, config: BlotPIIConfig) -> None:
         super().__init__(config)
         self.config = config
         self._calibration_cache: Optional[Dict[str, Any]] = None
         self._tokenizer_cache: Optional[Any] = None
+        self._blot_hub_options: Dict[str, Any] = {}
 
         attn_impl = getattr(config, "_attn_implementation", None) or "sdpa"
         q_cfg = _build_qwen3_config(config, attn_implementation=attn_impl)
@@ -1934,9 +1971,11 @@ class BlotPIIForTokenClassification(PreTrainedModel):
                 try:
                     from huggingface_hub import hf_hub_download
 
-                    dl = hf_hub_download(str(name_or_path), "viterbi_calibration.json")
+                    dl = hf_hub_download(str(name_or_path), "viterbi_calibration.json", **self._blot_hub_options)
                     cal_data = json.loads(Path(dl).read_text(encoding="utf-8"))
-                except Exception:
+                except Exception as error:
+                    if str(name_or_path) == "ArabicAhmed/blot-pii" and self._blot_hub_options.get("revision"):
+                        raise RuntimeError("Cannot load calibration for the selected Blot-PII revision.") from error
                     cal_data = None
         if not isinstance(cal_data, dict):
             cal_data = {
@@ -1970,7 +2009,7 @@ class BlotPIIForTokenClassification(PreTrainedModel):
             )
         from transformers import AutoTokenizer
 
-        self._tokenizer_cache = AutoTokenizer.from_pretrained(str(name_or_path))
+        self._tokenizer_cache = AutoTokenizer.from_pretrained(str(name_or_path), **self._blot_hub_options)
         return self._tokenizer_cache
 
     @torch.no_grad()

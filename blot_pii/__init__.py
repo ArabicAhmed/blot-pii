@@ -40,7 +40,7 @@ def build_bioes_label_maps(entity_types: List[str]) -> Tuple[Dict[int, str], Dic
     return id2label, label2id
 
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 __all__ = [
     "BROAD_ENTITY_TYPES",
