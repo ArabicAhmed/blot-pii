@@ -19,8 +19,8 @@ def _add_inference_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--revision", help="Hub commit or tag. Defaults to the packaged Blot-PII revision.")
     parser.add_argument(
         "--model",
-        default="ArabicAhmed/blot-pii",
-        help="Hugging Face model repo ID or local model directory (default: ArabicAhmed/blot-pii).",
+        default="DoodleInk/blot-pii",
+        help="Hugging Face model repo ID or local model directory (default: DoodleInk/blot-pii).",
     )
     parser.add_argument(
         "--backend",
@@ -89,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr = sub.add_parser("train", help="Fine-tune Blot-PII on a labeled JSONL file (PyTorch).")
     p_tr.add_argument("train_file", type=Path, help="Path to training JSONL file ({text, spans}).")
     p_tr.add_argument("--output-dir", type=Path, required=True, help="Directory to save the fine-tuned checkpoint.")
-    p_tr.add_argument("--model", default="ArabicAhmed/blot-pii", help="Base checkpoint repo ID or local path.")
+    p_tr.add_argument("--model", default="DoodleInk/blot-pii", help="Base checkpoint repo ID or local path.")
     p_tr.add_argument("--revision", help="Base checkpoint commit or tag on the Hub.")
     p_tr.add_argument("--val-file", type=Path, default=None, help="Optional validation JSONL file.")
     p_tr.add_argument("--policy", choices=("strict_private", "broad_gdpr"), default="strict_private")

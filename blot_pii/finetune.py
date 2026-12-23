@@ -112,7 +112,7 @@ def finetune(
     train_path: Path | str,
     output_dir: Path | str,
     *,
-    model_id_or_dir: str = "ArabicAhmed/blot-pii",
+    model_id_or_dir: str = "DoodleInk/blot-pii",
     revision: Optional[str] = None,
     val_path: Optional[Path | str] = None,
     policy: str = "strict_private",

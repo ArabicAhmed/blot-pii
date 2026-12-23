@@ -16,8 +16,8 @@ import onnxruntime as ort
 from huggingface_hub import snapshot_download
 from tokenizers import Tokenizer
 
-MODEL_REPO_ID = os.environ.get("BLOT_MODEL_ID", "ArabicAhmed/blot-pii")
-MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("14f6f9d06181f1c66011754abfba2ebabebd7784" if MODEL_REPO_ID == "ArabicAhmed/blot-pii" else None)
+MODEL_REPO_ID = os.environ.get("BLOT_MODEL_ID", "DoodleInk/blot-pii")
+MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("14f6f9d06181f1c66011754abfba2ebabebd7784" if MODEL_REPO_ID == "DoodleInk/blot-pii" else None)
 LOCAL_MODEL_DIR = os.environ.get("BLOT_LOCAL_DIR", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN") or None
 LENGTH_DAMPED_EXACT_ALPHA = 0.35
@@ -743,7 +743,7 @@ CODE_MD = """
 from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
-    "ArabicAhmed/blot-pii", revision="14f6f9d06181f1c66011754abfba2ebabebd7784", trust_remote_code=True
+    "DoodleInk/blot-pii", revision="14f6f9d06181f1c66011754abfba2ebabebd7784", trust_remote_code=True
 )  # add .to("cuda") for GPU
 
 text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
@@ -759,7 +759,7 @@ import numpy as np, onnxruntime as ort
 from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
-model_id = "ArabicAhmed/blot-pii"
+model_id = "DoodleInk/blot-pii"
 revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]

@@ -1,4 +1,4 @@
-"""Export Blot-PII (`ArabicAhmed/blot-pii`) to WebGPU-ready ONNX formats + CRF sidecar.
+"""Export Blot-PII (`DoodleInk/blot-pii`) to WebGPU-ready ONNX formats + CRF sidecar.
 
 Produces inside `onnx/`:
   - `model_fp16.onnx` + `model_fp16.onnx_data`   (FP16 body, FP32 I/O & norms)

@@ -650,7 +650,7 @@
         </p>
       </div>
       <div class="hero-links">
-        <a class="link-btn" href="https://huggingface.co/ArabicAhmed/blot-pii" target="_blank" rel="noopener">Model Card &amp; Weights ↗</a>
+        <a class="link-btn" href="https://huggingface.co/DoodleInk/blot-pii" target="_blank" rel="noopener">Model Card &amp; Weights ↗</a>
       </div>
     </header>
 
@@ -677,7 +677,7 @@
 
       <!-- Private Preview Auth Prompt (only shown while model repo is private and unauthorized) -->
       <div id="authBox" class="auth-box">
-        <strong>Private Preview Repo:</strong> <code>ArabicAhmed/blot-pii</code> is currently private on Hugging Face. Enter a Hugging Face <strong>read token</strong> to download the ONNX weights directly into your browser (kept in memory for this page only).
+        <strong>Private Preview Repo:</strong> <code>DoodleInk/blot-pii</code> is currently private on Hugging Face. Enter a Hugging Face <strong>read token</strong> to download the ONNX weights directly into your browser (kept in memory for this page only).
         <div class="auth-row">
           <input id="hfTokenInput" type="password" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
           <button id="connectTokenBtn" class="btn-primary" type="button" style="padding:7px 14px; font-size:13px;">Connect &amp; Load Model</button>
@@ -947,7 +947,7 @@
       pytorch: `from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
-    "ArabicAhmed/blot-pii",
+    "DoodleInk/blot-pii",
     revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
     trust_remote_code=True,
 )  # add .to("cuda") for GPU
@@ -961,7 +961,7 @@ print(model.redact(text)["text"])`,
 from huggingface_hub import hf_hub_download
 from tokenizers import Tokenizer
 
-repo = "ArabicAhmed/blot-pii"
+repo = "DoodleInk/blot-pii"
 revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
 onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", revision=revision)
 hf_hub_download(repo, "onnx/model_q4.onnx_data", revision=revision)
@@ -981,7 +981,7 @@ import { BlotBrowserEngine, redactText } from "./blot_engine.js";
 const engine = new BlotBrowserEngine();
 await engine.load({
   ort,
-  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784",
+  baseUrl: "https://huggingface.co/DoodleInk/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784",
   mode: "auto", // WebGPU Q4F16 (544 MiB) -> automatic CPU WASM Q4 (377 MiB) fallback
 });
 
