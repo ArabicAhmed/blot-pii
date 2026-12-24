@@ -11,7 +11,7 @@
 
 export const MODEL_REPO_ID = "ArabicAhmed/blot-pii";
 export const LENGTH_DAMPED_EXACT_ALPHA = 0.35;
-export const MODEL_REVISION = "46d061d94da61c33f29e5ef09a0b00cf218eb64b";
+export const MODEL_REVISION = "f137a4b56396e2d5fba610a3f790520d42168040";
 export const MODEL_URL = `https://huggingface.co/${MODEL_REPO_ID}/resolve/${MODEL_REVISION}`;
 export const CACHE_NAME = `blot-pii-onnx-${MODEL_REVISION}`;
 

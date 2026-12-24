@@ -33,7 +33,7 @@ from transformers import pipeline
 classifier = pipeline(
     task="token-classification",
     model="ArabicAhmed/blot-pii",
-    revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b",
+    revision="f137a4b56396e2d5fba610a3f790520d42168040",
     trust_remote_code=True,
 )
 
@@ -60,7 +60,7 @@ from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
-    revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b",
+    revision="f137a4b56396e2d5fba610a3f790520d42168040",
     trust_remote_code=True,
 )
 
@@ -119,7 +119,7 @@ python examples/quickstart.py
 
 ### Command-Line Interface & Local Package
 
-Use Python 3.10+ and run the commands below from the repository root. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/46d061d94da61c33f29e5ef09a0b00cf218eb64b) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
+Use Python 3.10+ and run the commands below from the repository root. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/f137a4b56396e2d5fba610a3f790520d42168040) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
 
 #### CPU inference and evaluation
 
@@ -192,7 +192,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-revision = "46d061d94da61c33f29e5ef09a0b00cf218eb64b"
+revision = "f137a4b56396e2d5fba610a3f790520d42168040"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
 
@@ -222,15 +222,15 @@ print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 import * as ort from "onnxruntime-web/webgpu";
 import { AutoTokenizer } from "@huggingface/transformers";
 
-const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "46d061d94da61c33f29e5ef09a0b00cf218eb64b" });
+const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "f137a4b56396e2d5fba610a3f790520d42168040" });
 const session = await ort.InferenceSession.create(
-  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/46d061d94da61c33f29e5ef09a0b00cf218eb64b/onnx/model_q4f16.onnx",
+  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/f137a4b56396e2d5fba610a3f790520d42168040/onnx/model_q4f16.onnx",
   {
     executionProviders: ["webgpu", "wasm"],
     externalData: [
       {
         path: "model_q4f16.onnx_data",
-        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/46d061d94da61c33f29e5ef09a0b00cf218eb64b/onnx/model_q4f16.onnx_data",
+        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/f137a4b56396e2d5fba610a3f790520d42168040/onnx/model_q4f16.onnx_data",
       },
     ],
   }
@@ -298,7 +298,7 @@ When using `policy="broad_gdpr"`, `broad_operating_point` accepts `broad_default
 
 ## Benchmarks
 
-Local evaluations of one checkpoint. Both policies use default decoding. PII-Zero uses a 0.5 confidence cutoff.
+Local evaluations. Both policies use default decoding. PII-Zero uses a 0.5 confidence cutoff.
 
 | Benchmark | Strict | Broad |
 |---|---:|---:|
@@ -307,6 +307,9 @@ Local evaluations of one checkpoint. Both policies use default decoding. PII-Zer
 | [PIIMB English](https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard) · F2 ↑ | 78.7% | **88.5%** |
 | [PIIMB multilingual](https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard) · F2 ↑ | 49.2% | **75.5%** |
 | [PIIBench, ScienceSoft](https://huggingface.co/datasets/ScienceSoft/piibench) · F1, all predictions ↑ | 49.7% | **79.1%** |
+| [PIIBench-ZH](https://huggingface.co/datasets/wan9yu/pii-bench-zh) · 5-class exact span F1 ↑ | **94.5%** | — |
+| [ai4privacy-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k) · 8-class token F1 ↑ | **90.2%** | — |
+| [PII-SCOPE](https://huggingface.co/datasets/Protegrity/pii-scope) · 8-class mapped span F1 ↑ | **85.5%** | — |
 
 <details>
 <summary>Full results and methods</summary>
@@ -328,7 +331,7 @@ These are local evaluations of the released Blot-PII checkpoint. Both policies u
 
 Bold marks the best score among models shown. A dash means no score is reported. Reference scores come from separately reported evaluations unless noted: OpenAI Privacy Filter was evaluated locally in the same harness on ScienceSoft PIIBench (51.0%, simple all-label decoder) and CredData (52.9%), while its 96.0% ai4privacy-300k score is separately reported. OpenMed uses v2 on PIIMB and PII-Zero, Small on ScienceSoft PIIBench and Large on RedactionBench.
 
-### Remaining eight evaluations (Strict)
+### Additional evaluations (Strict)
 
 | Benchmark | Scope | Result | Notes |
 |---|---|---|---|

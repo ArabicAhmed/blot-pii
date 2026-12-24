@@ -617,7 +617,7 @@
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
-    revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b",
+    revision="f137a4b56396e2d5fba610a3f790520d42168040",
     trust_remote_code=True,
 )  # add .to("cuda") for GPU
 
@@ -631,7 +631,7 @@ from huggingface_hub import hf_hub_download
 from tokenizers import Tokenizer
 
 repo = "ArabicAhmed/blot-pii"
-revision = "46d061d94da61c33f29e5ef09a0b00cf218eb64b"
+revision = "f137a4b56396e2d5fba610a3f790520d42168040"
 onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", revision=revision)
 hf_hub_download(repo, "onnx/model_q4.onnx_data", revision=revision)
 tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json", revision=revision))
@@ -650,7 +650,7 @@ import { BlotBrowserEngine, redactText } from "./blot_engine.js";
 const engine = new BlotBrowserEngine();
 await engine.load({
   ort,
-  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/46d061d94da61c33f29e5ef09a0b00cf218eb64b",
+  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/f137a4b56396e2d5fba610a3f790520d42168040",
   mode: "auto", // WebGPU Q4F16 (544 MiB) -> automatic CPU WASM Q4 (377 MiB) fallback
 });
 

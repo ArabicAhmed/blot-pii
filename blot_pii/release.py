@@ -2,7 +2,7 @@
 from typing import Optional
 
 MODEL_ID = "ArabicAhmed/blot-pii"
-MODEL_REVISION = "46d061d94da61c33f29e5ef09a0b00cf218eb64b"
+MODEL_REVISION = "f137a4b56396e2d5fba610a3f790520d42168040"
 
 
 def checkpoint_revision(model_id_or_dir: str, revision: Optional[str]) -> Optional[str]:
