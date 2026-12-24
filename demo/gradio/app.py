@@ -17,7 +17,7 @@ from huggingface_hub import snapshot_download
 from tokenizers import Tokenizer
 
 MODEL_REPO_ID = os.environ.get("BLOT_MODEL_ID", "ArabicAhmed/blot-pii")
-MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("14f6f9d06181f1c66011754abfba2ebabebd7784" if MODEL_REPO_ID == "ArabicAhmed/blot-pii" else None)
+MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("583e2e54eb6070443bde9c380695a24c2ff582ab" if MODEL_REPO_ID == "ArabicAhmed/blot-pii" else None)
 LOCAL_MODEL_DIR = os.environ.get("BLOT_LOCAL_DIR", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN") or None
 LENGTH_DAMPED_EXACT_ALPHA = 0.35
@@ -726,18 +726,18 @@ CUSTOM_CSS = """
 BENCHMARK_MD = """
 ### Benchmarks
 
-[PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) uses a 0.5 confidence threshold for the comparison. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. The other Blot-PII results use default decoding without a cutoff.
+Local `v52_final` evaluations of one checkpoint. [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) uses a 0.5 confidence threshold for the comparison. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. The other Blot-PII results use default decoding without a cutoff.
 
-| Benchmark | Metric | **Blot-PII Strict** | **Blot-PII Broad** | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
+| Benchmark | Metric | **Blot-PII Strict (default)** | **Blot-PII Broad** | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| **PIIMB** | Avg F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | – |
-| **PII-Zero** | Instance FPR ↓ | **43.6%** | 83.7% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
-| **ScienceSoft PIIBench** | Avg F1 ↑ | 49.7% | **79.1%** | 51.1% | 68.9% | – | 75.3% | – |
-| **RedactionBench** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
-| **ai4privacy-300k** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
-| **CredData** | Span F1 ↑ | 38.3% | – | **52.9%** | – | – | – | – |
+| **[PIIMB](https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard)** | Six-task mean F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | – |
+| **[PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero)** | Instance FPR at 0.5 ↓ | **43.6%** | 83.7% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
+| **[PIIBench, ScienceSoft](https://huggingface.co/datasets/ScienceSoft/piibench)** | All-label F1 ↑ | 49.7% | **79.1%** | 51.0% | 68.9% | – | 75.3% | – |
+| **[RedactionBench](https://huggingface.co/datasets/RedactionBench/RedactionBench)** | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
+| **[ai4privacy-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k)** | Token F1 ↑ | 90.2% | – | **96.0%** | – | – | – | – |
+| **[CredData](https://github.com/Samsung/CredData)** | Span F1 ↑ | 38.3% | – | **52.9%** | – | – | – | – |
 
-Bold marks the top open-weight PII model per row (lower is better on PII-Zero). Both Blot-PII columns run from the same checkpoint (`strict_private` vs. `broad_gdpr`); restricting ScienceSoft PIIBench to its 5 target classes yields 86.7% for Blot-PII Broad (ScienceSoft's 5-class encoder scores 77.7%), and `high_precision` lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 threshold).
+Bold marks the best score among models shown (lower is better on PII-Zero); no leaderboard positions are claimed. Both Blot-PII columns run from one checkpoint (`strict_private` default vs. `broad_gdpr`). On PIIMB, Broad scores 88.5% English / 75.5% multilingual (Strict: 78.7% / 49.2%); high recall on both heads reaches 85.3% six-task mean F2. On ScienceSoft PIIBench, OpenAI Privacy Filter scored 51.0% locally (simple all-label decoder), and a separate 5-class diagnostic yields 86.7% for Broad (77.7% for ScienceSoft's 5-class encoder). OpenAI's 96.0% on ai4privacy-300k is separately reported. Switching Strict to `high_precision` lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 threshold).
 """
 
 CODE_MD = """
@@ -746,7 +746,7 @@ CODE_MD = """
 from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
-    "ArabicAhmed/blot-pii", revision="14f6f9d06181f1c66011754abfba2ebabebd7784", trust_remote_code=True
+    "ArabicAhmed/blot-pii", revision="583e2e54eb6070443bde9c380695a24c2ff582ab", trust_remote_code=True
 )  # add .to("cuda") for GPU
 
 text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
@@ -763,7 +763,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
+revision = "583e2e54eb6070443bde9c380695a24c2ff582ab"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
 onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx", revision=revision)

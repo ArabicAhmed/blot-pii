@@ -324,6 +324,21 @@ def test_custom_token_classification_pipeline_bioes_and_policies():
     assert len(materialized) == 2
     assert all(len(doc) == 2 for doc in materialized)
 
+    # Transformers KeyDataset (torch.utils.data.Dataset) matches list output in order for both policies
+    from transformers.pipelines.pt_utils import KeyDataset
+
+    three_texts = [
+        "Maya Chen works at Acme Corp. in Paris.",
+        "Contact Sarah Jenkins at Acme Corp.",
+        "No personal identifiers at Acme Corp.",
+    ]
+    key_ds = KeyDataset([{"text": t} for t in three_texts], "text")
+    for pol in ("strict_private", "broad_gdpr"):
+        list_out = pipe(three_texts, batch_size=2, policy=pol)
+        ds_out = list(pipe(key_ds, batch_size=2, policy=pol))
+        assert len(ds_out) == 3
+        assert ds_out == list_out
+
     # aggregation_strategy="none" emits `entity` & `index`
     res_none = pipe(sample, aggregation_strategy="none")
     assert res_none[0]["entity"] == "S-private_person"

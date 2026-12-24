@@ -2392,7 +2392,7 @@ class BlotPIITokenClassificationPipeline(_HFPipelineBase):
                 outputs.extend(self._predict_batch_texts(texts[start_i : start_i + eff_bs], params))
             return outputs
 
-        if isinstance(inputs, Iterable):
+        if isinstance(inputs, (Iterable, torch.utils.data.Dataset)):
             def _gen():
                 chunk: List[str] = []
                 for item in inputs:

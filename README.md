@@ -19,13 +19,10 @@ Built on a bidirectional Qwen3 encoder ([`perplexity-ai/pplx-embed-v1-0.6b`](htt
 
 ## Quick Start
 
-This private repository, the [model](https://huggingface.co/ArabicAhmed/blot-pii/tree/v1.0.1) and the [Space](https://huggingface.co/spaces/ArabicAhmed/blot-pii) require read access. Use your Git credential manager for GitHub and a read token for the Hugging Face CLI. Keep credentials out of source files and URLs.
-
 For CPU inference without PyTorch, jump to the [ONNX installation](#cpu-inference-and-evaluation). For Transformers, install the following dependencies.
 
 ```bash
 pip install torch "transformers>=4.51"
-hf auth login
 ```
 
 ### Transformers `pipeline`
@@ -36,7 +33,7 @@ from transformers import pipeline
 classifier = pipeline(
     task="token-classification",
     model="ArabicAhmed/blot-pii",
-    revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
+    revision="583e2e54eb6070443bde9c380695a24c2ff582ab",
     trust_remote_code=True,
 )
 
@@ -63,7 +60,7 @@ from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
-    revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
+    revision="583e2e54eb6070443bde9c380695a24c2ff582ab",
     trust_remote_code=True,
 )
 
@@ -111,25 +108,23 @@ On public-entity text (`"Barack Obama met with executives from Google in Paris o
 
 </details>
 
-The Transformers examples load Python code from the selected Hub revision. For deployments that prohibit remote code, install the package from a reviewed checkout and use `BlotONNXPredictor` or the local class in [examples/quickstart.py](examples/quickstart.py).
+The Transformers examples load Python code from the selected Hub revision; review it before use. For deployments that prohibit remote code, install the package from a reviewed checkout and use `BlotONNXPredictor` or the local class in [examples/quickstart.py](examples/quickstart.py).
 
 From the checked-out release, run the local PyTorch example with the following commands.
 
 ```bash
 pip install -e ".[torch]"
-hf auth login
 python examples/quickstart.py
 ```
 
 ### Command-Line Interface & Local Package
 
-Use Python 3.10+ and run the commands below from the repository root. Version `1.0.1` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/14f6f9d06181f1c66011754abfba2ebabebd7784) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
+Use Python 3.10+ and run the commands below from the repository root. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/583e2e54eb6070443bde9c380695a24c2ff582ab) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
 
 #### CPU inference and evaluation
 
 ```bash
 pip install -e ".[onnx]"
-hf auth login
 blot-pii "Maya Chen works at Acme Corp in Paris."
 blot-pii --policy broad_gdpr "Maya Chen works at Acme Corp in Paris."
 blot-pii eval examples/sample_eval.jsonl --policy strict_private
@@ -149,7 +144,6 @@ Install the training dependencies, including PyTorch, Transformers and PEFT. Use
 
 ```bash
 pip install -e ".[train]"
-hf auth login
 blot-pii train train.jsonl --val-file val.jsonl --output-dir ./blot-finetuned --epochs 3
 ```
 
@@ -198,7 +192,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
+revision = "583e2e54eb6070443bde9c380695a24c2ff582ab"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
 
@@ -228,15 +222,15 @@ print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 import * as ort from "onnxruntime-web/webgpu";
 import { AutoTokenizer } from "@huggingface/transformers";
 
-const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "14f6f9d06181f1c66011754abfba2ebabebd7784" });
+const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "583e2e54eb6070443bde9c380695a24c2ff582ab" });
 const session = await ort.InferenceSession.create(
-  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx",
+  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/583e2e54eb6070443bde9c380695a24c2ff582ab/onnx/model_q4f16.onnx",
   {
     executionProviders: ["webgpu", "wasm"],
     externalData: [
       {
         path: "model_q4f16.onnx_data",
-        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784/onnx/model_q4f16.onnx_data",
+        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/583e2e54eb6070443bde9c380695a24c2ff582ab/onnx/model_q4f16.onnx_data",
       },
     ],
   }
@@ -304,55 +298,56 @@ When using `policy="broad_gdpr"`, `broad_operating_point` accepts `broad_default
 
 ## Benchmarks
 
-**Strict** flagged fewer decoys on PII-Zero and scored higher on long documents in RedactionBench. **Broad** scored higher on PIIMB and ScienceSoft PIIBench, which also reward masking organizations and locations.
+Local evaluations of one checkpoint. Both policies use default decoding. PII-Zero uses a 0.5 confidence cutoff.
+
+| Benchmark | Strict | Broad |
+|---|---:|---:|
+| [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) · instance false positives ↓ | **43.6%** | 83.7% |
+| [RedactionBench](https://huggingface.co/datasets/RedactionBench/RedactionBench) · mean R-Score ↑ | **0.610** | 0.407 |
+| [PIIMB English](https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard) · F2 ↑ | 78.7% | **88.5%** |
+| [PIIMB multilingual](https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard) · F2 ↑ | 49.2% | **75.5%** |
+| [PIIBench, ScienceSoft](https://huggingface.co/datasets/ScienceSoft/piibench) · F1, all predictions ↑ | 49.7% | **79.1%** |
+
+<details>
+<summary>Full results and methods</summary>
+
+These are local evaluations of the `v52_final` checkpoint (kept labeled as local runs until reproduced on the released revision). Both policies use default decoding and no confidence cutoff except on PII-Zero. No regex or checksum filters were applied. Leaderboard positions are not claimed.
 
 ![Six benchmarks comparing both Blot-PII policies with five other PII models. The full scores follow in a text table.](assets/benchmarks.png)
 
-<details>
-<summary>View all scores as a table</summary>
+### Model comparison table
 
-| Benchmark | Metric | Strict | Broad | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
+| Benchmark | Metric | Strict (default) | Broad | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| [PIIMB](https://huggingface.co/datasets/piimb/pii-masking-benchmark) | Mean F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | — |
-| [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) | Instance FPR ↓ | **43.6%** | 83.7% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
-| ScienceSoft PIIBench | Mean F1 ↑ | 49.7% | **79.1%** | 51.1% | 68.9% | — | 75.3% | — |
-| [RedactionBench](https://huggingface.co/datasets/RedactionBench/RedactionBench) | R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
-| [ai4privacy-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k) | Token F1 ↑ | 90.2% | — | **96.0%** | — | — | — | — |
-| CredData | Span F1 ↑ | 38.3% | — | **52.9%** | — | — | — | — |
+| [PIIMB](https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard) | Six-task mean F2 ↑ | 68.9% | **84.2%** | 66.2% | 83.6% | 80.0% | 79.9% | — |
+| [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) | Instance FPR at 0.5 ↓ | **43.6%** | 83.7% | 77.6% | 98.1% | 94.2% | 96.1% | 92.0% |
+| [PIIBench, ScienceSoft](https://huggingface.co/datasets/ScienceSoft/piibench) | Mean F1, all predictions ↑ | 49.7% | **79.1%** | 51.0% | 68.9% | — | 75.3% | — |
+| [RedactionBench](https://huggingface.co/datasets/RedactionBench/RedactionBench) | Mean R-Score ↑ | **61.0%** | 40.7% | 53.3% | 38.1% | 44.5% | 33.9% | 60.1% |
+| [ai4privacy-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k) | Eight-class token F1 ↑ | 90.2% | — | **96.0%** | — | — | — | — |
+| [CredData](https://github.com/Samsung/CredData) | Secret-only span F1 ↑ | 38.3% | — | **52.9%** | — | — | — | — |
 
-Bold marks the best score shown for each benchmark. A dash means no score is reported. OpenMed uses v2 on PIIMB and PII-Zero, Small on ScienceSoft PIIBench and Large on RedactionBench.
+Bold marks the best score among models shown. A dash means no score is reported. Reference scores come from separately reported evaluations unless noted: OpenAI Privacy Filter was evaluated locally in the same harness on ScienceSoft PIIBench (51.0%, simple all-label decoder) and CredData (52.9%), while its 96.0% ai4privacy-300k score is separately reported. OpenMed uses v2 on PIIMB and PII-Zero, Small on ScienceSoft PIIBench and Large on RedactionBench.
 
-</details>
+### Remaining eight evaluations (Strict)
 
-[PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) measures the share of 5,082 documents without PII where the model flagged at least one planted decoy. The comparison uses the benchmark’s **0.5 confidence threshold**. Without that cutoff, Strict flagged 45.0% of documents and Broad flagged 84.2%.
+| Benchmark | Scope | Result | Notes |
+|---|---|---|---|
+| [PII-TRACE](https://huggingface.co/datasets/perplexity-ai/PII-TRACE#evaluation) | 500 public English conversations, 9 classes | **74.9% micro / 59.1% macro** exact typed F1 | Label-agnostic character F1 is 89.8% (secondary). Public subset differs from Perplexity’s private multilingual test set. |
+| [Kaggle Educational PII](https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data) | 6,807 public training essays, zero-shot | **88.6%** seven-class token F5 | Merging student names and usernames gives 88.8% six-class F5 (token F1: 67.3%). Hidden test requires a separate late submission. |
+| [PII-SCOPE](https://huggingface.co/datasets/Protegrity/pii-scope) | 8,030 documents, 71,456 gold spans (8-class mapping) | **85.5%** mapped span F1 | OpenAI Privacy Filter scored 74.6% in the same evaluation. Source lists 114,887 spans across 69 types; full-taxonomy scoring requires separate protocol confirmation. |
+| [ai4privacy-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k) | 47,728 validation documents, 8 mapped classes | **90.2%** token F1 | Coalesced span F1 is 81.7% (zero-shot). OpenAI Privacy Filter’s 96.0% is separately reported. |
+| [PIIBench-ZH](https://huggingface.co/datasets/wan9yu/pii-bench-zh) | 8,000 Chinese documents (8 classes mapped to 5) | **94.5%** exact span F1 | Formal split: 96.8% (5,000 rows); chat split: 89.8% (3,000 rows). ID numbers, bank cards, passports and plates map to `account_number`. |
+| [SPY](https://huggingface.co/datasets/mks-logic/SPY) | 8,688 legal and medical documents, Faker seed 42 | **55.3%** seven-class exact span F1 | Merging names and usernames gives 63.8%. |
+| [Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII) | 5,000 held-out, in-domain documents (8-class mapping) | **95.1%** mapped span F1 | Same dataset family as training (held-out split). Keep separate from PIIMB sentence-level F2. |
+| [CredData](https://github.com/Samsung/CredData) | Local 2,000-document subset | **38.3%** secret-only exact span F1 | OpenAI Privacy Filter scored 52.9% on the same subset. Separate from Samsung’s scanner benchmark corpus. |
 
-<details>
-<summary>Six additional benchmarks</summary>
+### Evaluation settings, label mappings and training overlap
 
-| Benchmark | Evaluation set | Strict score | Notes |
-|---|---|---:|---|
-| PII-Scope | 8,030 documents | **85.5%** span F1 | OpenAI Privacy Filter scored 74.6% in the same evaluation. |
-| PIIBench-ZH | 8,000 Chinese documents | **94.5%** exact span F1 | Character F1 was 99.3%. Four ID types map to `account_number`. |
-| [SPY](https://huggingface.co/datasets/mks-logic/SPY) | 8,688 legal and medical documents | **55.3%** exact span F1 | Seven classes, rising to 63.8% when merging `NAME` and `USERNAME`. Faker seed 42. |
-| Kaggle Educational PII | 6,807 essays | **88.8%** token F5 | Zero-shot, six classes. Token F1 was 67.3%. Fine-tuned DeBERTa ensembles reach about 95–97% F5. |
-| [PII-TRACE](https://huggingface.co/datasets/perplexity-ai/PII-TRACE) | 500 English conversations | **89.8%** character F1 | The public subset differs from Perplexity’s private multilingual test set. |
-| [Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII) | 5,000 documents | **95.1%** span F1 | Held-out, in-domain test split. |
-
-</details>
-
-<details>
-<summary>Evaluation settings, label mappings and training overlap</summary>
-
-Both policies use the same checkpoint. Except for PII-Zero, Blot-PII uses default decoding without a confidence cutoff. No regex or checksum filters were applied. Reference scores come from different evaluation setups unless stated otherwise.
-
-- **Operating points.** With high recall on both sets of labels, Broad reached 85.3% mean F2 on PIIMB. With high precision, Strict reduced the PII-Zero false alarm rate to 33.0% without a cutoff and 32.6% at 0.5.
-- **ScienceSoft PIIBench.** The comparison counts predictions from all classes. OpenAI Privacy Filter ran in the same evaluation. Restricting predictions to the five target classes gave Broad 86.7% F1, compared with 77.7% for ScienceSoft’s five-class encoder.
-- **RedactionBench.** The table compares dedicated open-weight PII models. Multi-step language model agents have scored up to 83.2%. Blot-PII missed more secrets in terminal logs and code than in prose.
-- **ai4privacy-300k.** Strict reached 90.2% token F1 and 81.7% span F1 without fine-tuning on this dataset.
-
-**Training overlap.** PIIMB and ScienceSoft PIIBench include dataset families also used for training, with separate splits. On PIIBench’s three out-of-distribution NER subsets, Broad averaged 73.3% F1 across all labels and 82.7% with five labels. On PIIMB’s unseen ai4privacy tasks, Broad scored 92.2–92.4% F2.
-
-RedactionBench, ai4privacy-300k, CredData, PII-Scope, SPY, PIIBench-ZH and Kaggle Educational PII were outside the training distribution. The training set includes independently generated public-entity decoys and API traces. The overlap audit found no exact matches or document-level near-duplicates between training and evaluation sets.
+- **PIIMB.** The leaderboard ranks English (4 tasks) and multilingual (2 tasks) separately. Our six-task mean is 68.9% for Strict and 84.2% for Broad (78.7% / 88.5% English; 49.2% / 75.5% multilingual). With high recall on both heads (`high_recall` + `broad_high_recall`), Broad reaches 85.3% six-task mean F2 (89.6% English, 76.5% multilingual).
+- **PII-Zero.** Measures false alarms only on 5,082 documents containing 31,519 planted decoys and no genuine PII. At the 0.5 confidence cutoff, Strict flags 43.6% of documents (2,216/5,082) and 12.2% of planted decoys (3,833/31,519); Broad flags 83.7% of documents. Without a cutoff, Strict flags 45.0% and Broad flags 84.2%. With `high_precision`, Strict flags 32.6% at 0.5 and 33.0% without a cutoff.
+- **PIIBench, ScienceSoft.** Evaluated across all 3,500 published rows (7 datasets) with all predicted labels retained. A separate five-class diagnostic yields 86.7% F1 for Broad (compared with 77.7% for ScienceSoft’s five-class encoder); filtering changes predictions, so the main tables report all-label F1.
+- **RedactionBench.** Scored with the official `score.py` on all 200 documents with zero invalid outputs and no confidence cutoff (Strict 0.610, Broad 0.407). The comparison table covers dedicated open-weight PII models; multi-step language model agents have scored up to 83.2%. Blot-PII missed more secrets in terminal logs and code than in prose.
+- **Training overlap.** PIIMB and ScienceSoft PIIBench include dataset families also used for training, with separate splits. On PIIBench’s three out-of-distribution NER subsets, Broad averaged 73.3% F1 across all labels and 82.7% with five labels. On PIIMB’s unseen ai4privacy tasks, Broad scored 92.2–92.4% F2. RedactionBench, ai4privacy-300k, CredData, PII-SCOPE, SPY, PIIBench-ZH and Kaggle Educational PII were outside the training distribution. The training set includes independently generated public-entity decoys and API traces. The overlap audit found no exact matches or document-level near-duplicates between training and evaluation sets.
 
 </details>
 

@@ -1,15 +1,25 @@
 ---
 title: Blot-PII
-emoji: 🛡️
-colorFrom: green
+emoji: ✒️
+colorFrom: gray
 colorTo: gray
 sdk: gradio
 sdk_version: 5.49.1
 python_version: '3.12'
 app_file: app.py
-pinned: false
+pinned: true
 license: apache-2.0
 short_description: Multilingual PII & secret redaction with dual policies
+models:
+  - ArabicAhmed/blot-pii
+tags:
+  - pii
+  - privacy
+  - redaction
+  - secret-detection
+  - onnx
+  - webgpu
+thumbnail: https://huggingface.co/spaces/ArabicAhmed/blot-pii/resolve/main/assets/social_card.png
 ---
 
 # Blot-PII Interactive Demo

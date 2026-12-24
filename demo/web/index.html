@@ -4,6 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Blot-PII — Multilingual PII &amp; Secret Detector</title>
+  <meta name="description" content="In-browser multilingual PII and secret redaction powered by Blot-PII (ONNX Runtime Web / WebGPU)." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f4f4f4'/%3E%3Cpath fill='%23080808' d='M6 7h14v4H6zm0 7h20v4H6zm0 7h16v4H6z'/%3E%3C/svg%3E" />
+  <meta property="og:title" content="Blot-PII — Multilingual PII &amp; Secret Redaction" />
+  <meta property="og:description" content="In-browser multilingual PII and secret redaction powered by Blot-PII (ONNX Runtime Web / WebGPU)." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://huggingface.co/spaces/ArabicAhmed/blot-pii/resolve/main/assets/social_card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Blot-PII — Multilingual PII &amp; Secret Redaction" />
+  <meta name="twitter:description" content="In-browser multilingual PII and secret redaction powered by Blot-PII (ONNX Runtime Web / WebGPU)." />
+  <meta name="twitter:image" content="https://huggingface.co/spaces/ArabicAhmed/blot-pii/resolve/main/assets/social_card.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -446,10 +456,10 @@
     <section id="tab-benchmarks" class="tab-panel">
       <div class="row bench-head">
         <h2>Benchmark results</h2>
-        <a class="btn-secondary" href="./assets/benchmarks.png?v=1.0.1" target="_blank" rel="noopener">Original chart ↗</a>
+        <a class="btn-secondary" href="./assets/benchmarks.png?v=1.0.2" target="_blank" rel="noopener">Original chart ↗</a>
       </div>
       <div class="callout">
-        <strong>Dual-policy evaluation:</strong> PII-Zero uses a 0.5 confidence threshold to match the benchmark. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. Other Blot-PII results use default decoding without regex or checksum filters. Because PII benchmarks define scope differently, both <code>strict_private</code> (8 classes) and <code>broad_gdpr</code> (14 classes) are reported side by side from the same checkpoint.
+        <strong>Dual-policy evaluation (local <code>v52_final</code> runs):</strong> PII-Zero uses a 0.5 confidence threshold to match the benchmark. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. Other Blot-PII results use default decoding without regex or checksum filters. Both <code>strict_private</code> (default, 8 classes) and <code>broad_gdpr</code> (14 classes) run from one checkpoint. Bold marks the best score among models shown; no leaderboard positions are claimed.
       </div>
 
       <div class="bench-table-wrap" tabindex="0" role="region" aria-label="Benchmark comparison">
@@ -457,7 +467,7 @@
           <thead>
             <tr>
               <th>Benchmark</th>
-              <th class="col-blot">Blot-PII Strict</th>
+              <th class="col-blot">Blot-PII Strict (default)</th>
               <th class="col-broad">Blot-PII Broad</th>
               <th>OpenAI Privacy Filter</th>
               <th>OpenMed</th>
@@ -468,7 +478,7 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>PIIMB</strong><span class="score-sub">Multilingual PII masking · Avg F2 ↑</span></td>
+              <td><strong><a href="https://huggingface.co/spaces/piimb/pii-masking-benchmark-leaderboard" target="_blank" rel="noopener">PIIMB · six-task mean F2</a></strong><span class="score-sub">EN 88.5% · Multi 75.5% (Broad) ↑</span></td>
               <td class="col-blot">68.9%</td>
               <td class="col-broad"><span class="score-win-broad">84.2%</span></td>
               <td>66.2%</td>
@@ -478,7 +488,7 @@
               <td>–</td>
             </tr>
             <tr>
-              <td><strong>PII-Zero</strong><span class="score-sub">Instance false positive rate at 0.5 ↓</span></td>
+              <td><strong><a href="https://huggingface.co/datasets/kalyan-ks/pii-zero" target="_blank" rel="noopener">PII-Zero</a></strong><span class="score-sub">Instance false positive rate at 0.5 ↓</span></td>
               <td class="col-blot"><span class="score-win">43.6%</span></td>
               <td class="col-broad">83.7%</td>
               <td>77.6%</td>
@@ -488,17 +498,17 @@
               <td>92.0%</td>
             </tr>
             <tr>
-              <td><strong>ScienceSoft PIIBench</strong><span class="score-sub">Structured &amp; enterprise · Avg F1 ↑</span></td>
+              <td><strong><a href="https://huggingface.co/datasets/ScienceSoft/piibench" target="_blank" rel="noopener">PIIBench, ScienceSoft</a></strong><span class="score-sub">All-label F1 across 7 datasets ↑</span></td>
               <td class="col-blot">49.7%</td>
               <td class="col-broad"><span class="score-win-broad">79.1%</span></td>
-              <td>51.1%</td>
+              <td>51.0%</td>
               <td>68.9%<span class="score-sub">Small</span></td>
               <td>–</td>
               <td>75.3%</td>
               <td>–</td>
             </tr>
             <tr>
-              <td><strong>RedactionBench</strong><span class="score-sub">Long enterprise documents · R-Score ↑</span></td>
+              <td><strong><a href="https://huggingface.co/datasets/RedactionBench/RedactionBench" target="_blank" rel="noopener">RedactionBench</a></strong><span class="score-sub">Long enterprise documents · R-Score ↑</span></td>
               <td class="col-blot"><span class="score-win">61.0%</span></td>
               <td class="col-broad">40.7%</td>
               <td>53.3%</td>
@@ -508,7 +518,7 @@
               <td>60.1%</td>
             </tr>
             <tr>
-              <td><strong>ai4privacy-300k</strong><span class="score-sub">Multilingual synthetic PII · Token F1 ↑</span></td>
+              <td><strong><a href="https://huggingface.co/datasets/ai4privacy/pii-masking-300k" target="_blank" rel="noopener">ai4privacy-300k</a></strong><span class="score-sub">Eight-class token F1 ↑</span></td>
               <td class="col-blot">90.2%</td>
               <td class="col-broad">–</td>
               <td><strong>96.0%</strong></td>
@@ -518,7 +528,7 @@
               <td>–</td>
             </tr>
             <tr>
-              <td><strong>CredData</strong><span class="score-sub">Codebase secrets · Span F1 ↑</span></td>
+              <td><strong><a href="https://github.com/Samsung/CredData" target="_blank" rel="noopener">CredData</a></strong><span class="score-sub">Secret-only span F1 (2k subset) ↑</span></td>
               <td class="col-blot">38.3%</td>
               <td class="col-broad">–</td>
               <td><strong>52.9%</strong></td>
@@ -534,10 +544,10 @@
       <div class="card notes">
         <h2>Evaluation notes</h2>
         <ul>
-          <li><strong>Choosing a policy:</strong> In production, each pipeline runs one policy. <code>strict_private</code> targets personal identifiers and secrets while preserving public context (<code>PII-Zero</code>, <code>RedactionBench</code>); <code>broad_gdpr</code> adds organizations, locations, job titles, and public figures for broader anonymization schemas (<code>PIIMB</code>, <code>ScienceSoft PIIBench</code>).</li>
-          <li><strong>Operating points:</strong> Switching <code>broad_gdpr</code> to <code>broad_high_recall</code> reaches 85.3% Avg F2 on PIIMB; switching <code>strict_private</code> to <code>high_precision</code> lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 confidence threshold).</li>
-          <li><strong>Benchmark details &amp; trade-offs:</strong> ScienceSoft PIIBench shows raw all-class scores (OpenAI Privacy Filter evaluated locally on the same harness; restricting predictions to PIIBench's 5 target classes yields 86.7% for Blot-PII Broad and 77.7% for ScienceSoft's 5-class encoder). RedactionBench compares dedicated open-weight PII models (multi-step frontier LLM agents reach up to 83.2%). Recall is lower on unprefixed codebase secrets (CredData 38.3% span F1) and raw terminal logs or code segments.</li>
-          <li><strong>Additional benchmarks &amp; data hygiene:</strong> <code>PII-Scope</code> 85.5%, <code>PIIBench-ZH</code> 94.5% (99.3% Char F1), <code>SPY</code> 55.3% strict 7-class (63.8% merging <code>NAME</code> and <code>USERNAME</code>), <code>Kaggle Educational PII</code> 88.8% F5 (zero-shot), <code>PII-TRACE</code> public EN subset 89.8% Char F1, and held-out <code>Nemotron-PII</code> 95.1%. Training also includes independently generated synthetic public-entity decoys and API traces; all evaluation sets were audited for zero exact or document-level near-duplicate overlap.</li>
+          <li><strong>Choosing a policy:</strong> In production, each pipeline runs one policy. <code>strict_private</code> (default) targets personal identifiers and secrets while preserving public context (<code>PII-Zero</code>, <code>RedactionBench</code>); <code>broad_gdpr</code> adds organizations, locations, job titles, and public figures for broader anonymization schemas (<code>PIIMB</code>: 88.5% English / 75.5% multilingual vs. 78.7% / 49.2% Strict; <code>ScienceSoft PIIBench</code>).</li>
+          <li><strong>Operating points:</strong> Using high recall on both heads (<code>high_recall</code> + <code>broad_high_recall</code>) reaches 85.3% six-task mean F2 on PIIMB (89.6% English, 76.5% multilingual); switching <code>strict_private</code> to <code>high_precision</code> lowers PII-Zero false alarms to 33.0% (32.6% at a 0.5 confidence threshold).</li>
+          <li><strong>Benchmark details &amp; trade-offs:</strong> <a href="https://huggingface.co/datasets/ScienceSoft/piibench" target="_blank" rel="noopener">PIIBench, ScienceSoft</a> reports all-label predictions across all 3,500 rows (OpenAI Privacy Filter scored 51.0% locally with simple all-label decoding; a separate 5-class diagnostic gives 86.7% for Broad vs. 77.7% for ScienceSoft's 5-class encoder). OpenAI's 96.0% on <code>ai4privacy-300k</code> is separately reported. RedactionBench compares dedicated open-weight PII models (multi-step LLM agents reach up to 83.2%). Recall is lower on unprefixed codebase secrets (<code>CredData</code> 38.3% span F1) and raw terminal logs or code.</li>
+          <li><strong>Additional Strict evaluations &amp; data hygiene:</strong> <code>PII-TRACE</code> 74.9% micro / 59.1% macro exact typed F1 (89.8% label-agnostic char F1 secondary, 500 public EN conversations), <code>Kaggle Educational PII</code> 88.6% 7-class token F5 (88.8% merging names/usernames, zero-shot on 6,807 public essays), <code>PII-SCOPE</code> 85.5% mapped span F1 (71,456 gold spans), <code>PIIBench-ZH</code> 94.5% 5-class exact span F1 (formal 96.8%, chat 89.8%), <code>SPY</code> 55.3% 7-class exact span F1 (63.8% merging names/usernames, Faker seed 42), and held-out in-domain <code>Nemotron-PII</code> 95.1% mapped span F1. PIIMB and ScienceSoft PIIBench include dataset families used in training with separate splits; all evaluation sets were audited for zero exact or document-level near-duplicate overlap.</li>
         </ul>
       </div>
     </section>
@@ -561,7 +571,7 @@
       BlotBrowserEngine,
       MODEL_URL, CACHE_NAME,
       redactText,
-    } from "./blot_engine.js?v=1.0.1";
+    } from "./blot_engine.js?v=1.0.2";
 
     const EXAMPLES = [
       {
@@ -607,7 +617,7 @@
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
-    revision="14f6f9d06181f1c66011754abfba2ebabebd7784",
+    revision="583e2e54eb6070443bde9c380695a24c2ff582ab",
     trust_remote_code=True,
 )  # add .to("cuda") for GPU
 
@@ -621,7 +631,7 @@ from huggingface_hub import hf_hub_download
 from tokenizers import Tokenizer
 
 repo = "ArabicAhmed/blot-pii"
-revision = "14f6f9d06181f1c66011754abfba2ebabebd7784"
+revision = "583e2e54eb6070443bde9c380695a24c2ff582ab"
 onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", revision=revision)
 hf_hub_download(repo, "onnx/model_q4.onnx_data", revision=revision)
 tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json", revision=revision))
@@ -640,7 +650,7 @@ import { BlotBrowserEngine, redactText } from "./blot_engine.js";
 const engine = new BlotBrowserEngine();
 await engine.load({
   ort,
-  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/14f6f9d06181f1c66011754abfba2ebabebd7784",
+  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/583e2e54eb6070443bde9c380695a24c2ff582ab",
   mode: "auto", // WebGPU Q4F16 (544 MiB) -> automatic CPU WASM Q4 (377 MiB) fallback
 });
 

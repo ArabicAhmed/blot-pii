@@ -30,7 +30,7 @@ def render_benchmarks(out_path: Path) -> None:
     PILL_ACTIVE_BG = "#FFFFFF"
 
     columns = [
-        "Blot-PII\nStrict",
+        "Blot-PII Strict\n(default)",
         "Blot-PII\nBroad",
         "OpenAI\nPrivacy Filter",
         "OpenMed",
@@ -42,8 +42,8 @@ def render_benchmarks(out_path: Path) -> None:
     # Strict discipline: ONE clean number per cell; short note only when clarifying a model variant.
     rows = [
         (
-            "Multilingual PII masking",
-            "PIIMB (Avg F2 ↑)",
+            "PIIMB · six-task mean F2",
+            "EN 88.5% · Multi 75.5% (Broad) ↑",
             [
                 ("68.9%", "", False),
                 ("84.2%", "", True),
@@ -69,11 +69,11 @@ def render_benchmarks(out_path: Path) -> None:
         ),
         (
             "Structured text",
-            "ScienceSoft PIIBench (Avg F1 ↑)",
+            "ScienceSoft PIIBench (All-label F1 ↑)",
             [
                 ("49.7%", "", False),
                 ("79.1%", "", True),
-                ("51.1%", "", False),
+                ("51.0%", "", False),
                 ("68.9%", "Small", False),
                 ("–", "", False),
                 ("75.3%", "", False),
@@ -197,7 +197,7 @@ def render_benchmarks(out_path: Path) -> None:
     table_bottom = table_top - header_h - len(rows) * row_h
 
     # Balanced column proportions
-    col_widths = [3.35, 1.48, 1.48, 1.62, 1.42, 1.48, 1.48, 1.54]
+    col_widths = [3.52, 1.62, 1.44, 1.56, 1.34, 1.44, 1.46, 1.52]
     scale = table_w / sum(col_widths)
     col_widths = [w * scale for w in col_widths]
     col_x = [left_x]
@@ -358,8 +358,8 @@ def render_benchmarks(out_path: Path) -> None:
     ax.text(
         left_x + 0.04,
         table_bottom - 0.28,
-        "Bold marks the best reported score in each row. "
-        "Both policies use the same Blot-PII checkpoint.",
+        "Bold marks the best score among models shown. "
+        "Local v52_final evaluations of one checkpoint (Strict default) alongside reported baselines.",
         ha="left",
         va="center",
         fontsize=9.0,
