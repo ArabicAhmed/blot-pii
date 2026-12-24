@@ -359,7 +359,7 @@ def render_benchmarks(out_path: Path) -> None:
         left_x + 0.04,
         table_bottom - 0.28,
         "Bold marks the best score among models shown. "
-        "Local v52_final evaluations of one checkpoint (Strict default) alongside reported baselines.",
+        "Local evaluations of one Blot-PII checkpoint (Strict default) alongside reported baselines.",
         ha="left",
         va="center",
         fontsize=9.0,

@@ -17,7 +17,7 @@ from huggingface_hub import snapshot_download
 from tokenizers import Tokenizer
 
 MODEL_REPO_ID = os.environ.get("BLOT_MODEL_ID", "ArabicAhmed/blot-pii")
-MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("583e2e54eb6070443bde9c380695a24c2ff582ab" if MODEL_REPO_ID == "ArabicAhmed/blot-pii" else None)
+MODEL_REVISION = os.environ.get("BLOT_REVISION") or ("46d061d94da61c33f29e5ef09a0b00cf218eb64b" if MODEL_REPO_ID == "ArabicAhmed/blot-pii" else None)
 LOCAL_MODEL_DIR = os.environ.get("BLOT_LOCAL_DIR", "").strip()
 HF_TOKEN = os.environ.get("HF_TOKEN") or None
 LENGTH_DAMPED_EXACT_ALPHA = 0.35
@@ -726,7 +726,7 @@ CUSTOM_CSS = """
 BENCHMARK_MD = """
 ### Benchmarks
 
-Local `v52_final` evaluations of one checkpoint. [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) uses a 0.5 confidence threshold for the comparison. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. The other Blot-PII results use default decoding without a cutoff.
+Local evaluations of one Blot-PII checkpoint. [PII-Zero](https://huggingface.co/datasets/kalyan-ks/pii-zero) uses a 0.5 confidence threshold for the comparison. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. The other Blot-PII results use default decoding without a cutoff.
 
 | Benchmark | Metric | **Blot-PII Strict (default)** | **Blot-PII Broad** | OpenAI Privacy Filter | OpenMed | Fastino GLiNER2 | NVIDIA GLiNER-PII | Perplexity PII-Tracer |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -746,7 +746,7 @@ CODE_MD = """
 from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
-    "ArabicAhmed/blot-pii", revision="583e2e54eb6070443bde9c380695a24c2ff582ab", trust_remote_code=True
+    "ArabicAhmed/blot-pii", revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b", trust_remote_code=True
 )  # add .to("cuda") for GPU
 
 text = "Patient Sarah Jenkins (DOB: 1984-09-21) can be reached at s.jenkins@gmail.com."
@@ -763,7 +763,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-revision = "583e2e54eb6070443bde9c380695a24c2ff582ab"
+revision = "46d061d94da61c33f29e5ef09a0b00cf218eb64b"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
 onnx_path = hf_hub_download(model_id, "onnx/model_q4.onnx", revision=revision)

@@ -33,7 +33,7 @@ from transformers import pipeline
 classifier = pipeline(
     task="token-classification",
     model="ArabicAhmed/blot-pii",
-    revision="583e2e54eb6070443bde9c380695a24c2ff582ab",
+    revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b",
     trust_remote_code=True,
 )
 
@@ -60,7 +60,7 @@ from transformers import AutoModelForTokenClassification
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
-    revision="583e2e54eb6070443bde9c380695a24c2ff582ab",
+    revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b",
     trust_remote_code=True,
 )
 
@@ -119,7 +119,7 @@ python examples/quickstart.py
 
 ### Command-Line Interface & Local Package
 
-Use Python 3.10+ and run the commands below from the repository root. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/583e2e54eb6070443bde9c380695a24c2ff582ab) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
+Use Python 3.10+ and run the commands below from the repository root. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/46d061d94da61c33f29e5ef09a0b00cf218eb64b) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
 
 #### CPU inference and evaluation
 
@@ -192,7 +192,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer
 
 model_id = "ArabicAhmed/blot-pii"
-revision = "583e2e54eb6070443bde9c380695a24c2ff582ab"
+revision = "46d061d94da61c33f29e5ef09a0b00cf218eb64b"
 tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
 id2label = json.loads(Path(hf_hub_download(model_id, "config.json", revision=revision)).read_text(encoding="utf-8"))["id2label"]
 
@@ -222,15 +222,15 @@ print([id2label[str(int(i))] for i in logits[0].argmax(-1)])
 import * as ort from "onnxruntime-web/webgpu";
 import { AutoTokenizer } from "@huggingface/transformers";
 
-const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "583e2e54eb6070443bde9c380695a24c2ff582ab" });
+const tokenizer = await AutoTokenizer.from_pretrained("ArabicAhmed/blot-pii", { revision: "46d061d94da61c33f29e5ef09a0b00cf218eb64b" });
 const session = await ort.InferenceSession.create(
-  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/583e2e54eb6070443bde9c380695a24c2ff582ab/onnx/model_q4f16.onnx",
+  "https://huggingface.co/ArabicAhmed/blot-pii/resolve/46d061d94da61c33f29e5ef09a0b00cf218eb64b/onnx/model_q4f16.onnx",
   {
     executionProviders: ["webgpu", "wasm"],
     externalData: [
       {
         path: "model_q4f16.onnx_data",
-        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/583e2e54eb6070443bde9c380695a24c2ff582ab/onnx/model_q4f16.onnx_data",
+        data: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/46d061d94da61c33f29e5ef09a0b00cf218eb64b/onnx/model_q4f16.onnx_data",
       },
     ],
   }
@@ -311,7 +311,7 @@ Local evaluations of one checkpoint. Both policies use default decoding. PII-Zer
 <details>
 <summary>Full results and methods</summary>
 
-These are local evaluations of the `v52_final` checkpoint (kept labeled as local runs until reproduced on the released revision). Both policies use default decoding and no confidence cutoff except on PII-Zero. No regex or checksum filters were applied. Leaderboard positions are not claimed.
+These are local evaluations of the released Blot-PII checkpoint. Both policies use default decoding and no confidence cutoff except on PII-Zero. No regex or checksum filters were applied. Leaderboard positions are not claimed.
 
 ![Six benchmarks comparing both Blot-PII policies with five other PII models. The full scores follow in a text table.](assets/benchmarks.png)
 

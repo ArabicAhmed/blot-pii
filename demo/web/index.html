@@ -459,7 +459,7 @@
         <a class="btn-secondary" href="./assets/benchmarks.png?v=1.0.2" target="_blank" rel="noopener">Original chart ↗</a>
       </div>
       <div class="callout">
-        <strong>Dual-policy evaluation (local <code>v52_final</code> runs):</strong> PII-Zero uses a 0.5 confidence threshold to match the benchmark. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. Other Blot-PII results use default decoding without regex or checksum filters. Both <code>strict_private</code> (default, 8 classes) and <code>broad_gdpr</code> (14 classes) run from one checkpoint. Bold marks the best score among models shown; no leaderboard positions are claimed.
+        <strong>Dual-policy evaluation (local runs):</strong> PII-Zero uses a 0.5 confidence threshold to match the benchmark. Without a cutoff, Strict scores 45.0% and Broad scores 84.2%. Other Blot-PII results use default decoding without regex or checksum filters. Both <code>strict_private</code> (default, 8 classes) and <code>broad_gdpr</code> (14 classes) run from one checkpoint. Bold marks the best score among models shown; no leaderboard positions are claimed.
       </div>
 
       <div class="bench-table-wrap" tabindex="0" role="region" aria-label="Benchmark comparison">
@@ -617,7 +617,7 @@
 
 model = AutoModelForTokenClassification.from_pretrained(
     "ArabicAhmed/blot-pii",
-    revision="583e2e54eb6070443bde9c380695a24c2ff582ab",
+    revision="46d061d94da61c33f29e5ef09a0b00cf218eb64b",
     trust_remote_code=True,
 )  # add .to("cuda") for GPU
 
@@ -631,7 +631,7 @@ from huggingface_hub import hf_hub_download
 from tokenizers import Tokenizer
 
 repo = "ArabicAhmed/blot-pii"
-revision = "583e2e54eb6070443bde9c380695a24c2ff582ab"
+revision = "46d061d94da61c33f29e5ef09a0b00cf218eb64b"
 onnx_path = hf_hub_download(repo, "onnx/model_q4.onnx", revision=revision)
 hf_hub_download(repo, "onnx/model_q4.onnx_data", revision=revision)
 tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json", revision=revision))
@@ -650,7 +650,7 @@ import { BlotBrowserEngine, redactText } from "./blot_engine.js";
 const engine = new BlotBrowserEngine();
 await engine.load({
   ort,
-  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/583e2e54eb6070443bde9c380695a24c2ff582ab",
+  baseUrl: "https://huggingface.co/ArabicAhmed/blot-pii/resolve/46d061d94da61c33f29e5ef09a0b00cf218eb64b",
   mode: "auto", // WebGPU Q4F16 (544 MiB) -> automatic CPU WASM Q4 (377 MiB) fallback
 });
 
