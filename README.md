@@ -108,25 +108,28 @@ On public-entity text (`"Barack Obama met with executives from Google in Paris o
 
 </details>
 
-The Transformers examples load Python code from the selected Hub revision; review it before use. For deployments that prohibit remote code, install the package from a reviewed checkout and use `BlotONNXPredictor` or the local class in [examples/quickstart.py](examples/quickstart.py).
-
-From the checked-out release, run the local PyTorch example with the following commands.
+The Transformers examples load Python code from the selected Hub revision; review it before use. For deployments that prohibit remote code, install `blot-pii` and use `BlotONNXPredictor` or the local class in [examples/quickstart.py](https://github.com/ArabicAhmed/blot-pii/blob/main/examples/quickstart.py).
 
 ```bash
-pip install -e ".[torch]"
-python examples/quickstart.py
+pip install "blot-pii[torch]"
 ```
 
-### Command-Line Interface & Local Package
+### Command-Line Interface & Python Package
 
-Use Python 3.10+ and run the commands below from the repository root. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/f137a4b56396e2d5fba610a3f790520d42168040) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
+Use Python 3.10+. Version `1.0.2` pins the [model snapshot](https://huggingface.co/ArabicAhmed/blot-pii/tree/f137a4b56396e2d5fba610a3f790520d42168040) for the CLI and ONNX predictor. Use `--revision` to select another Hub commit or tag. A local `--model` directory works offline.
 
 #### CPU inference and evaluation
 
 ```bash
-pip install -e ".[onnx]"
+pip install "blot-pii[onnx]"
 blot-pii "Maya Chen works at Acme Corp in Paris."
 blot-pii --policy broad_gdpr "Maya Chen works at Acme Corp in Paris."
+```
+
+From a local checkout (with the bundled evaluation fixture):
+
+```bash
+pip install -e ".[onnx]"
 blot-pii eval examples/sample_eval.jsonl --policy strict_private
 ```
 
@@ -140,10 +143,10 @@ blot-pii -f document.txt --operating-point high_precision
 
 #### Fine-tuning
 
-Install the training dependencies, including PyTorch, Transformers and PEFT. Use labeled JSONL with the same span format as [the sample](examples/sample_eval.jsonl). Supply separate training and validation data.
+Install the training dependencies, including PyTorch, Transformers and PEFT. Use labeled JSONL with the same span format as [the sample](https://github.com/ArabicAhmed/blot-pii/blob/main/examples/sample_eval.jsonl). Supply separate training and validation data.
 
 ```bash
-pip install -e ".[train]"
+pip install "blot-pii[train]"
 blot-pii train train.jsonl --val-file val.jsonl --output-dir ./blot-finetuned --epochs 3
 ```
 
@@ -298,7 +301,9 @@ When using `policy="broad_gdpr"`, `broad_operating_point` accepts `broad_default
 
 ## Benchmarks
 
-Local evaluations. Both policies use default decoding. PII-Zero uses a 0.5 confidence cutoff.
+Local evaluations of one Blot-PII checkpoint alongside reported baselines (OpenAI Privacy Filter, OpenMed, Fastino GLiNER2, NVIDIA GLiNER-PII, and Perplexity PII-Tracer). Both policies use default decoding; PII-Zero uses a 0.5 confidence cutoff.
+
+![Six benchmarks comparing both Blot-PII policies with five other PII models. The full scores follow in a text table.](https://raw.githubusercontent.com/ArabicAhmed/blot-pii/main/assets/benchmarks.png)
 
 | Benchmark | Strict | Broad |
 |---|---:|---:|
@@ -315,8 +320,6 @@ Local evaluations. Both policies use default decoding. PII-Zero uses a 0.5 confi
 <summary>Full results and methods</summary>
 
 These are local evaluations of the released Blot-PII checkpoint. Both policies use default decoding and no confidence cutoff except on PII-Zero. No regex or checksum filters were applied. Leaderboard positions are not claimed.
-
-![Six benchmarks comparing both Blot-PII policies with five other PII models. The full scores follow in a text table.](assets/benchmarks.png)
 
 ### Model comparison table
 

@@ -12,7 +12,10 @@ models:
 tags:
   - pii
   - privacy
+  - privacy-filter
+  - pii-detection
   - redaction
+  - gdpr
   - secret-detection
   - onnx
   - webgpu

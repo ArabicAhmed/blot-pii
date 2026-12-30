@@ -5,15 +5,54 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "blot-pii"
 version = "1.0.2"
-description = "Blot-PII: Dual-policy 598M multilingual PII and secret detection model with PyTorch, ONNX, and WebGPU support"
+description = "Dual-policy 598M multilingual PII and secret detection model with PyTorch, ONNX, and WebGPU support"
 readme = "README.md"
 license = { file = "LICENSE" }
+authors = [
+    { name = "Ahmed Hatem" },
+]
 requires-python = ">=3.10"
+keywords = [
+    "pii",
+    "privacy",
+    "privacy-filter",
+    "redaction",
+    "anonymization",
+    "de-identification",
+    "secret-detection",
+    "ner",
+    "token-classification",
+    "gdpr",
+    "onnx",
+    "webgpu",
+    "nlp",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Security",
+    "Topic :: Text Processing :: Linguistic",
+]
 dependencies = [
     "numpy>=1.26.0",
     "huggingface_hub>=0.23.0",
     "tokenizers>=0.20.0,<1.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ArabicAhmed/blot-pii"
+Repository = "https://github.com/ArabicAhmed/blot-pii"
+Issues = "https://github.com/ArabicAhmed/blot-pii/issues"
+"Model Weights" = "https://huggingface.co/ArabicAhmed/blot-pii"
+"Browser Demo" = "https://huggingface.co/spaces/ArabicAhmed/blot-pii"
 
 [project.optional-dependencies]
 torch = [
